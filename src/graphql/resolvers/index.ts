@@ -110,6 +110,7 @@ import {
   startService,
   completeService,
   confirmServiceDelivery,
+  remindCustomerToConfirm,
   getAllBookings,
   adminCancelBooking,
   getProviderBookingStats,
@@ -2378,6 +2379,19 @@ export const resolvers = {
       const user = requireAuth(context);
       requireRole(context, UserRole.SERVICE_USER);
       return confirmServiceDelivery(args.bookingId, user.userId);
+    },
+
+    /**
+     * Remind the customer to confirm a completed job (PROVIDER only)
+     */
+    remindCustomerToConfirm: async (
+      _: unknown,
+      args: { bookingId: string },
+      context: GraphQLContext
+    ) => {
+      const user = requireAuth(context);
+      requireProviderAuth(context);
+      return remindCustomerToConfirm(args.bookingId, user.userId);
     },
 
     // ==================

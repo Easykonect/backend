@@ -10,6 +10,12 @@ export const RELEASE_DELAY_HOURS = 24;
 export const AUTO_RELEASE_DAYS = 7;
 
 /**
+ * A provider can remind the customer to confirm a finished job once every
+ * CONFIRMATION_REMINDER_HOURS per booking
+ */
+export const CONFIRMATION_REMINDER_HOURS = 12;
+
+/**
  * Wallet ledger references, one per business event. A retried event finds the
  * entry it already wrote instead of moving money twice.
  */

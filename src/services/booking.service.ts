@@ -23,6 +23,8 @@ import {
   BookingStatus,
   NotificationType,
   PaymentStatus,
+  AUTO_RELEASE_DAYS,
+  CONFIRMATION_REMINDER_HOURS,
   RELEASE_DELAY_HOURS,
   UserRole,
   ServiceStatus,
@@ -165,6 +167,7 @@ const formatBookingResponse = (booking: any) => {
     customerConfirmedAt: booking.customerConfirmedAt?.toISOString() || null,
     paymentReleaseAt: booking.paymentReleaseAt?.toISOString() || null,
     paymentReleasedAt: booking.paymentReleasedAt?.toISOString() || null,
+    confirmationReminderSentAt: booking.confirmationReminderSentAt?.toISOString() || null,
     provider,
     service: booking.service
       ? {
@@ -1370,6 +1373,151 @@ export const confirmServiceDelivery = async (bookingId: string, userId: string) 
   });
 
   return response;
+};
+
+const HOUR_MS = 60 * 60 * 1000;
+
+const CONFIRM_REMINDER_TITLE = 'Please confirm your job';
+
+/**
+ * Remind the customer to confirm a finished job (PROVIDER only)
+ *
+ * Only while the customer can still confirm: the job is marked done, paid for,
+ * and neither confirmed nor released yet. At most one reminder every
+ * CONFIRMATION_REMINDER_HOURS per booking.
+ */
+export const remindCustomerToConfirm = async (bookingId: string, userId: string) => {
+  const provider = await prisma.serviceProvider.findUnique({ where: { userId } });
+
+  if (!provider) {
+    throw new GraphQLError('Provider profile not found', {
+      extensions: { code: 'PROVIDER_NOT_FOUND' },
+    });
+  }
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { payment: true, service: true },
+  });
+
+  if (!booking) {
+    throw new GraphQLError('Booking not found', {
+      extensions: { code: 'BOOKING_NOT_FOUND' },
+    });
+  }
+
+  if (booking.providerId !== provider.id) {
+    throw new GraphQLError('You can only send reminders for your own bookings', {
+      extensions: { code: 'UNAUTHORIZED' },
+    });
+  }
+
+  if (booking.status !== BookingStatus.COMPLETED) {
+    throw new GraphQLError(
+      `Cannot send a reminder for a booking with status: ${booking.status}. Mark the job as done first.`,
+      { extensions: { code: 'INVALID_BOOKING_STATUS' } }
+    );
+  }
+
+  if (booking.customerConfirmedAt) {
+    throw new GraphQLError('The customer has already confirmed this job', {
+      extensions: { code: 'ALREADY_CONFIRMED' },
+    });
+  }
+
+  if (booking.paymentReleasedAt) {
+    throw new GraphQLError('The payment for this job has already been released', {
+      extensions: { code: 'PAYMENT_ALREADY_RELEASED' },
+    });
+  }
+
+  if (!booking.payment || booking.payment.status !== PaymentStatus.COMPLETED) {
+    throw new GraphQLError('The customer can only confirm a job that has been paid for', {
+      extensions: { code: 'PAYMENT_NOT_COMPLETED' },
+    });
+  }
+
+  const now = new Date();
+  const interval = CONFIRMATION_REMINDER_HOURS * HOUR_MS;
+  const lastSent = booking.confirmationReminderSentAt;
+
+  if (lastSent && lastSent.getTime() + interval > now.getTime()) {
+    const nextReminderAt = new Date(lastSent.getTime() + interval);
+    throw new GraphQLError(
+      `You can send another reminder on ${formatLagosDateTime(nextReminderAt)} (Lagos time).`,
+      { extensions: { code: 'REMINDER_TOO_SOON', nextReminderAt: nextReminderAt.toISOString() } }
+    );
+  }
+
+  // Conditional, so two taps at once send one reminder, and a booking
+  // confirmed, disputed or released meanwhile gets none
+  const { count } = await prisma.booking.updateMany({
+    where: {
+      id: bookingId,
+      status: BookingStatus.COMPLETED,
+      AND: [
+        { OR: [{ customerConfirmedAt: null }, { customerConfirmedAt: { isSet: false } }] },
+        { OR: [{ paymentReleasedAt: null }, { paymentReleasedAt: { isSet: false } }] },
+        {
+          OR: [
+            { confirmationReminderSentAt: null },
+            { confirmationReminderSentAt: { isSet: false } },
+            { confirmationReminderSentAt: { lte: new Date(now.getTime() - interval) } },
+          ],
+        },
+      ],
+    },
+    data: { confirmationReminderSentAt: now },
+  });
+
+  if (count === 0) {
+    throw bookingChanged();
+  }
+
+  const autoReleaseAt = booking.completedAt
+    ? new Date(booking.completedAt.getTime() + AUTO_RELEASE_DAYS * 24 * HOUR_MS)
+    : null;
+  const deadline = autoReleaseAt
+    ? ` before ${formatLagosDateTime(autoReleaseAt)} (Lagos time), when the payment is released to the provider automatically`
+    : '';
+  const message = `${provider.businessName} has asked you to confirm that ${booking.service.name} is done. If everything is fine, confirm the job in the app. If something is wrong, raise a dispute${deadline}.`;
+
+  try {
+    await createNotification({
+      userId: booking.userId,
+      type: NotificationType.BOOKING_COMPLETED,
+      title: CONFIRM_REMINDER_TITLE,
+      message,
+      entityType: 'booking',
+      entityId: bookingId,
+    });
+  } catch (error) {
+    // Nothing reached the customer, so the provider can try again straight away
+    await prisma.booking
+      .updateMany({
+        where: { id: bookingId, confirmationReminderSentAt: now },
+        data: { confirmationReminderSentAt: lastSent ?? null },
+      })
+      .catch((err) => logger.error('Failed to undo a confirmation reminder', { bookingId, err }));
+    throw error;
+  }
+
+  try {
+    await sendPushToUser(booking.userId, {
+      title: CONFIRM_REMINDER_TITLE,
+      message,
+      data: { type: 'BOOKING', bookingId, action: 'confirm_reminder' },
+    });
+  } catch (err) {
+    logger.error('Failed to send confirmation reminder push', { bookingId, err });
+  }
+
+  return {
+    bookingId,
+    sentAt: now.toISOString(),
+    nextReminderAt: new Date(now.getTime() + interval).toISOString(),
+    autoReleaseAt: autoReleaseAt?.toISOString() ?? null,
+  };
 };
 
 // ==================

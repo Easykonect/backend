@@ -17,6 +17,7 @@
  *   - a block stops a pending request being accepted
  *   - booking responses carry the provider's images and leave out removed reviews
  *   - provider booking stats
+ *   - the provider reminding the customer to confirm a finished job
  */
 
 import { GraphQLError } from 'graphql';
@@ -127,6 +128,7 @@ import {
   completeService,
   cancelBooking,
   confirmServiceDelivery,
+  remindCustomerToConfirm,
   createBooking,
   getBookingById,
   getProviderBookingStats,
@@ -1058,6 +1060,168 @@ describe('confirmServiceDelivery', () => {
     expect(prisma.payment.update).not.toHaveBeenCalled();
     expect(createNotification).not.toHaveBeenCalled();
     expect(emitToUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('remindCustomerToConfirm', () => {
+  const reminderProvider = { id: providerId, userId: providerUserId, businessName: 'Top Cleaners' };
+  const doneBooking = {
+    ...baseBooking,
+    status: 'COMPLETED',
+    // Marked done on 20 Sep 2026 at 15:02 UTC (16:02 in Lagos)
+    completedAt: new Date('2026-09-20T15:02:00.000Z'),
+    customerConfirmedAt: null,
+    paymentReleasedAt: null,
+    confirmationReminderSentAt: null,
+    payment: { id: paymentId, status: 'COMPLETED' },
+  };
+
+  const givenBooking = (overrides: Record<string, unknown> = {}) => {
+    (prisma.serviceProvider.findUnique as jest.Mock).mockResolvedValueOnce(reminderProvider);
+    (prisma.booking.findUnique as jest.Mock).mockResolvedValueOnce({ ...doneBooking, ...overrides });
+  };
+
+  const codeOf = async (promise: Promise<unknown>) => {
+    const error = await promise.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(GraphQLError);
+    return (error as GraphQLError).extensions.code;
+  };
+
+  it('reminds the customer in-app and by push, saying when the payment is released automatically', async () => {
+    freezeTime('2026-09-21T09:00:00.000Z');
+    givenBooking();
+    (prisma.booking.updateMany as jest.Mock).mockResolvedValueOnce({ count: 1 });
+
+    const result = await remindCustomerToConfirm(bookingId, providerUserId);
+
+    const message =
+      'Top Cleaners has asked you to confirm that Deep Cleaning is done. If everything is fine, confirm the job in the app. If something is wrong, raise a dispute before 27 Sep 2026 at 16:02 (Lagos time), when the payment is released to the provider automatically.';
+    expect(createNotification).toHaveBeenCalledWith({
+      userId: customerUserId,
+      type: 'BOOKING_COMPLETED',
+      title: 'Please confirm your job',
+      message,
+      entityType: 'booking',
+      entityId: bookingId,
+    });
+    expect(sendPushToUser).toHaveBeenCalledWith(customerUserId, {
+      title: 'Please confirm your job',
+      message,
+      data: { type: 'BOOKING', bookingId, action: 'confirm_reminder' },
+    });
+    expect(result).toEqual({
+      bookingId,
+      sentAt: '2026-09-21T09:00:00.000Z',
+      nextReminderAt: '2026-09-21T21:00:00.000Z',
+      autoReleaseAt: '2026-09-27T15:02:00.000Z',
+    });
+  });
+
+  it('records the reminder with a conditional update before telling anyone', async () => {
+    freezeTime('2026-09-21T09:00:00.000Z');
+    givenBooking();
+    (prisma.booking.updateMany as jest.Mock).mockResolvedValueOnce({ count: 1 });
+
+    await remindCustomerToConfirm(bookingId, providerUserId);
+
+    expect(prisma.booking.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: bookingId,
+        status: 'COMPLETED',
+        AND: [
+          { OR: [{ customerConfirmedAt: null }, { customerConfirmedAt: { isSet: false } }] },
+          { OR: [{ paymentReleasedAt: null }, { paymentReleasedAt: { isSet: false } }] },
+          {
+            OR: [
+              { confirmationReminderSentAt: null },
+              { confirmationReminderSentAt: { isSet: false } },
+              { confirmationReminderSentAt: { lte: new Date('2026-09-20T21:00:00.000Z') } },
+            ],
+          },
+        ],
+      },
+      data: { confirmationReminderSentAt: new Date('2026-09-21T09:00:00.000Z') },
+    });
+    expect((prisma.booking.updateMany as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+      (createNotification as jest.Mock).mock.invocationCallOrder[0]
+    );
+  });
+
+  it('allows one reminder every 12 hours', async () => {
+    freezeTime('2026-09-21T09:00:00.000Z');
+    givenBooking({ confirmationReminderSentAt: new Date('2026-09-21T01:00:00.000Z') });
+
+    const error = (await remindCustomerToConfirm(bookingId, providerUserId).catch((e: unknown) => e)) as GraphQLError;
+
+    expect(error.extensions).toMatchObject({ code: 'REMINDER_TOO_SOON', nextReminderAt: '2026-09-21T13:00:00.000Z' });
+    expect(error.message).toBe('You can send another reminder on 21 Sep 2026 at 14:00 (Lagos time).');
+    expect(prisma.booking.updateMany).not.toHaveBeenCalled();
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+
+  it('sends again once 12 hours have passed', async () => {
+    freezeTime('2026-09-21T13:00:00.000Z');
+    givenBooking({ confirmationReminderSentAt: new Date('2026-09-21T01:00:00.000Z') });
+    (prisma.booking.updateMany as jest.Mock).mockResolvedValueOnce({ count: 1 });
+
+    await expect(remindCustomerToConfirm(bookingId, providerUserId)).resolves.toMatchObject({
+      nextReminderAt: '2026-09-22T01:00:00.000Z',
+    });
+    expect(createNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['the job is not marked done', { status: 'IN_PROGRESS' }, 'INVALID_BOOKING_STATUS'],
+    ['the booking is disputed', { status: 'DISPUTED' }, 'INVALID_BOOKING_STATUS'],
+    ['the customer already confirmed', { customerConfirmedAt: new Date() }, 'ALREADY_CONFIRMED'],
+    ['the payment was already released', { paymentReleasedAt: new Date() }, 'PAYMENT_ALREADY_RELEASED'],
+    ['the job was never paid for', { payment: null }, 'PAYMENT_NOT_COMPLETED'],
+    ['the booking belongs to another provider', { providerId: '507f1f77bcf86cd700000099' }, 'UNAUTHORIZED'],
+  ])('refuses when %s', async (_label, overrides, code) => {
+    givenBooking(overrides);
+
+    expect(await codeOf(remindCustomerToConfirm(bookingId, providerUserId))).toBe(code);
+    expect(prisma.booking.updateMany).not.toHaveBeenCalled();
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+
+  it('refuses a user without a provider profile', async () => {
+    (prisma.serviceProvider.findUnique as jest.Mock).mockResolvedValueOnce(null);
+
+    expect(await codeOf(remindCustomerToConfirm(bookingId, customerUserId))).toBe('PROVIDER_NOT_FOUND');
+  });
+
+  it('sends nothing when the booking changed meanwhile or another reminder just went out', async () => {
+    givenBooking();
+    (prisma.booking.updateMany as jest.Mock).mockResolvedValueOnce({ count: 0 });
+
+    expect(await codeOf(remindCustomerToConfirm(bookingId, providerUserId))).toBe('INVALID_BOOKING_STATUS');
+    expect(createNotification).not.toHaveBeenCalled();
+    expect(sendPushToUser).not.toHaveBeenCalled();
+  });
+
+  it('undoes the reminder when the in-app notification fails, so the provider can try again', async () => {
+    freezeTime('2026-09-21T09:00:00.000Z');
+    givenBooking();
+    (prisma.booking.updateMany as jest.Mock).mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 1 });
+    (createNotification as jest.Mock).mockRejectedValueOnce(new Error('database hiccup'));
+
+    await expect(remindCustomerToConfirm(bookingId, providerUserId)).rejects.toThrow('database hiccup');
+
+    expect(prisma.booking.updateMany).toHaveBeenLastCalledWith({
+      where: { id: bookingId, confirmationReminderSentAt: new Date('2026-09-21T09:00:00.000Z') },
+      data: { confirmationReminderSentAt: null },
+    });
+    expect(sendPushToUser).not.toHaveBeenCalled();
+  });
+
+  it('still counts the reminder when only the push fails', async () => {
+    givenBooking();
+    (prisma.booking.updateMany as jest.Mock).mockResolvedValueOnce({ count: 1 });
+    (sendPushToUser as jest.Mock).mockRejectedValueOnce(new Error('OneSignal down'));
+
+    await expect(remindCustomerToConfirm(bookingId, providerUserId)).resolves.toMatchObject({ bookingId });
+    expect(prisma.booking.updateMany).toHaveBeenCalledTimes(1);
   });
 });
 

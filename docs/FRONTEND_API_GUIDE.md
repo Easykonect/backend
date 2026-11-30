@@ -26,7 +26,7 @@ Everything the mobile app and the admin dashboard need to work with the Easykonn
   - [Accounts, sign-in and settings](#accounts-sign-in-and-settings): [`register`](#register), [`verifyEmail`](#verifyemail), [`resendVerificationOtp`](#resendverificationotp), [`login`](#login), [`refreshToken`](#refreshtoken), [`logout`](#logout), [`forgotPassword`](#forgotpassword), [`resetPassword`](#resetpassword), [`changePassword`](#changepassword), [`me`](#me), [`user`](#user), [`users`](#users), [`updateProfile`](#updateprofile), [`requestEmailChange`](#requestemailchange), [`confirmEmailChange`](#confirmemailchange), [`mySettings`](#mysettings), [`updateMySettings`](#updatemysettings), [`resetMySettings`](#resetmysettings), [`deactivateMyAccount`](#deactivatemyaccount), [`reactivateMyAccount`](#reactivatemyaccount), [`deleteAccount`](#deleteaccount), [`myActiveRole`](#myactiverole), [`switchActiveRole`](#switchactiverole)
   - [Providers, services and categories](#providers-services-and-categories): [`becomeProvider`](#becomeprovider), [`updateProviderProfile`](#updateproviderprofile), [`myProviderProfile`](#myproviderprofile), [`myVerificationStatus`](#myverificationstatus), [`submitProviderForVerification`](#submitproviderforverification), [`categories`](#categories), [`category`](#category), [`createService`](#createservice), [`updateService`](#updateservice), [`submitServiceForApproval`](#submitserviceforapproval), [`deleteService`](#deleteservice), [`myServices`](#myservices), [`services`](#services), [`service`](#service), [`pendingProviders`](#pendingproviders), [`approveProvider`](#approveprovider), [`rejectProvider`](#rejectprovider), [`pendingServices`](#pendingservices), [`approveService`](#approveservice), [`rejectService`](#rejectservice), [`suspendService`](#suspendservice), [`createCategory`](#createcategory), [`updateCategory`](#updatecategory), [`deleteCategory`](#deletecategory)
   - [Uploads, discovery, favourites and likes](#uploads-discovery-favourites-and-likes): [`getProfileUploadParams`](#getprofileuploadparams), [`getServiceUploadParams`](#getserviceuploadparams), [`getDocumentUploadParams`](#getdocumentuploadparams), [`getEvidenceUploadParams`](#getevidenceuploadparams), [`uploadProfilePhoto`](#uploadprofilephoto), [`removeProfilePhoto`](#removeprofilephoto), [`uploadProviderImages`](#uploadproviderimages), [`removeProviderImage`](#removeproviderimage), [`uploadServiceImages`](#uploadserviceimages), [`removeServiceImage`](#removeserviceimage), [`uploadProviderDocuments`](#uploadproviderdocuments), [`addProviderDocuments`](#addproviderdocuments), [`removeProviderDocument`](#removeproviderdocument), [`uploadStats`](#uploadstats), [`providers`](#providers), [`providerProfile`](#providerprofile), [`nearbyProviders`](#nearbyproviders), [`nearbyServices`](#nearbyservices), [`addFavourite`](#addfavourite), [`removeFavourite`](#removefavourite), [`toggleFavourite`](#togglefavourite), [`isFavourited`](#isfavourited), [`myFavourites`](#myfavourites), [`favourite`](#favourite), [`serviceFavouriteCount`](#servicefavouritecount), [`likeProvider`](#likeprovider), [`unlikeProvider`](#unlikeprovider), [`toggleProviderLike`](#toggleproviderlike), [`isProviderLiked`](#isproviderliked), [`myLikedProviders`](#mylikedproviders), [`providerLikeCount`](#providerlikecount)
-  - [Bookings and reviews](#bookings-and-reviews): [`createBooking`](#createbooking), [`updateBooking`](#updatebooking), [`acceptBooking`](#acceptbooking), [`rejectBooking`](#rejectbooking), [`startService`](#startservice), [`completeService`](#completeservice), [`confirmServiceDelivery`](#confirmservicedelivery), [`cancelBooking`](#cancelbooking), [`adminCancelBooking`](#admincancelbooking), [`booking`](#booking), [`myBookings`](#mybookings), [`providerBookings`](#providerbookings), [`myBookingStats`](#mybookingstats), [`providerBookingStats`](#providerbookingstats), [`allBookings`](#allbookings), [`canReviewBooking`](#canreviewbooking), [`createReview`](#createreview), [`updateReview`](#updatereview), [`respondToReview`](#respondtoreview), [`review`](#review), [`providerReviews`](#providerreviews), [`serviceReviews`](#servicereviews), [`myReviews`](#myreviews), [`providerRating`](#providerrating), [`deleteReview`](#deletereview)
+  - [Bookings and reviews](#bookings-and-reviews): [`createBooking`](#createbooking), [`updateBooking`](#updatebooking), [`acceptBooking`](#acceptbooking), [`rejectBooking`](#rejectbooking), [`startService`](#startservice), [`completeService`](#completeservice), [`confirmServiceDelivery`](#confirmservicedelivery), [`remindCustomerToConfirm`](#remindcustomertoconfirm), [`cancelBooking`](#cancelbooking), [`adminCancelBooking`](#admincancelbooking), [`booking`](#booking), [`myBookings`](#mybookings), [`providerBookings`](#providerbookings), [`myBookingStats`](#mybookingstats), [`providerBookingStats`](#providerbookingstats), [`allBookings`](#allbookings), [`canReviewBooking`](#canreviewbooking), [`createReview`](#createreview), [`updateReview`](#updatereview), [`respondToReview`](#respondtoreview), [`review`](#review), [`providerReviews`](#providerreviews), [`serviceReviews`](#servicereviews), [`myReviews`](#myreviews), [`providerRating`](#providerrating), [`deleteReview`](#deletereview)
   - [Payments, wallet and commission](#payments-wallet-and-commission): [`initializePayment`](#initializepayment), [`verifyPayment`](#verifypayment), [`startTransferPayment`](#starttransferpayment), [`checkTransferPayment`](#checktransferpayment), [`payWithWallet`](#paywithwallet), [`payment`](#payment), [`paymentByBooking`](#paymentbybooking), [`myPayments`](#mypayments), [`providerPayments`](#providerpayments), [`allPayments`](#allpayments), [`myWallet`](#mywallet), [`myWalletTransactions`](#mywallettransactions), [`myEarnings`](#myearnings), [`myEarningsReport`](#myearningsreport), [`processRefund`](#processrefund), [`paymentStats`](#paymentstats), [`adminPaymentAnalytics`](#adminpaymentanalytics), [`refundStats`](#refundstats), [`topEarningProviders`](#topearningproviders), [`platformSettings`](#platformsettings), [`updateCommissionRate`](#updatecommissionrate), [`adjustWalletBalance`](#adjustwalletbalance)
   - [Bank accounts, withdrawals and payouts](#bank-accounts-withdrawals-and-payouts): [`banks`](#banks), [`verifyBankAccount`](#verifybankaccount), [`suggestBankFromAccountNumber`](#suggestbankfromaccountnumber), [`myBankAccounts`](#mybankaccounts), [`bankAccount`](#bankaccount), [`addBankAccount`](#addbankaccount), [`setDefaultBankAccount`](#setdefaultbankaccount), [`removeBankAccount`](#removebankaccount), [`requestWithdrawal`](#requestwithdrawal), [`cancelWithdrawal`](#cancelwithdrawal), [`myWithdrawals`](#mywithdrawals), [`withdrawal`](#withdrawal), [`setPayoutSchedule`](#setpayoutschedule), [`myPayoutSchedule`](#mypayoutschedule), [`disablePayoutSchedule`](#disablepayoutschedule), [`myScheduledPayouts`](#myscheduledpayouts), [`myPendingEarnings`](#mypendingearnings), [`pendingWithdrawals`](#pendingwithdrawals), [`allWithdrawals`](#allwithdrawals), [`processWithdrawal`](#processwithdrawal), [`rejectWithdrawal`](#rejectwithdrawal), [`retryWithdrawal`](#retrywithdrawal)
   - [Messaging, notifications and push](#messaging-notifications-and-push): [`myConversations`](#myconversations), [`unreadMessageCount`](#unreadmessagecount), [`startConversation`](#startconversation), [`bookingConversation`](#bookingconversation), [`conversation`](#conversation), [`conversationMessages`](#conversationmessages), [`sendMessage`](#sendmessage), [`markMessagesAsRead`](#markmessagesasread), [`deleteMessage`](#deletemessage), [`archiveConversation`](#archiveconversation), [`unarchiveConversation`](#unarchiveconversation), [`startSupportChat`](#startsupportchat), [`myNotifications`](#mynotifications), [`notification`](#notification), [`unreadNotificationCount`](#unreadnotificationcount), [`notificationStats`](#notificationstats), [`markNotificationAsRead`](#marknotificationasread), [`markAllNotificationsAsRead`](#markallnotificationsasread), [`deleteNotification`](#deletenotification), [`deleteReadNotifications`](#deletereadnotifications), [`myPushStatus`](#mypushstatus), [`registerPushToken`](#registerpushtoken), [`unregisterPushToken`](#unregisterpushtoken), [`updatePushPreference`](#updatepushpreference), [`enablePushNotifications`](#enablepushnotifications), [`disablePushNotifications`](#disablepushnotifications), [`togglePushNotifications`](#togglepushnotifications), [`sendSystemAnnouncement`](#sendsystemannouncement), [`adminBroadcastNotification`](#adminbroadcastnotification), [`superAdminBroadcastNotification`](#superadminbroadcastnotification)
@@ -2290,7 +2290,7 @@ Each guide is a journey in order: the operations to call, what to show, and the 
 
 10. **Follow the job.**
     - **Started:** `booking:started` and an in-app notification, but no push. Show "In progress".
-    - **Completed:** `booking:completed`, a push and an in-app notification. Show "Job done: confirm it, or report a problem".
+    - **Completed:** `booking:completed`, a push and an in-app notification asking the customer to confirm. Show "Job done: confirm it, or report a problem" prominently until it's confirmed, disputed or released. The provider can send a reminder ([`remindCustomerToConfirm`](#remindcustomertoconfirm)), which arrives as a push with action `confirm_reminder`.
 
 11. **Confirm the job is done** with [`confirmServiceDelivery`](#confirmservicedelivery).
     - **Requirements:** the booking is `COMPLETED` and paid (`PAYMENT_NOT_COMPLETED`). It can be confirmed only once (`ALREADY_CONFIRMED`).
@@ -2494,7 +2494,7 @@ Each guide is a journey in order: the operations to call, what to show, and the 
 | `ACCEPTED` | Accepted; waiting for payment, then the job | `IN_PROGRESS`: provider, [`startService`](#startservice), only once paid. `CANCELLED`: customer until 24 hours before the start, or admin. `DISPUTED`: either party, [`createDispute`](#createdispute). | Customer: "Pay now" until paid, then "Booked for <date>". Provider: "Waiting for payment", then "Start job". |
 | `REJECTED` | Declined by the provider. Final. | None | `cancellationReason`, and an option to book someone else |
 | `IN_PROGRESS` | The job has started | `COMPLETED`: provider, [`completeService`](#completeservice). `DISPUTED`: either party. `CANCELLED`: admin only. | Customer: "In progress". Provider: "Mark as done". |
-| `COMPLETED` | The provider says the job is done | Stays `COMPLETED` when the customer confirms ([`confirmServiceDelivery`](#confirmservicedelivery)) and when the payment is released. `DISPUTED`: either party, until the payment is due for release (`paymentReleaseAt`, or 7 days after `completedAt` if the customer never confirms). A Super Admin full refund ([`processRefund`](#processrefund)) leaves it `COMPLETED` with its payment `REFUNDED`; nothing is released. | Customer: Confirm, Report a problem, Review. After confirming: "Provider paid on <paymentReleaseAt>". Once `paymentReleasedAt` is set: "Paid". |
+| `COMPLETED` | The provider says the job is done | Stays `COMPLETED` when the customer confirms ([`confirmServiceDelivery`](#confirmservicedelivery)) and when the payment is released. `DISPUTED`: either party, until the payment is due for release (`paymentReleaseAt`, or 7 days after `completedAt` if the customer never confirms). A Super Admin full refund ([`processRefund`](#processrefund)) leaves it `COMPLETED` with its payment `REFUNDED`; nothing is released. | Customer: Confirm, Report a problem, Review. Provider, until the customer confirms: Remind customer ([`remindCustomerToConfirm`](#remindcustomertoconfirm), once every 12 hours). After confirming: "Provider paid on <paymentReleaseAt>". Once `paymentReleasedAt` is set: "Paid". |
 | `CANCELLED` | Cancelled, or fully refunded before the job was completed or through a dispute. Final. | None | `cancellationReason`; "Refund added to your wallet" if it was paid |
 | `DISPUTED` | A dispute is open; the booking and its money are frozen | `ACCEPTED`, `IN_PROGRESS`, `COMPLETED` or `CANCELLED` when an admin resolves or closes the dispute (see [Disputes](#disputes)) | "Easykonnet is reviewing this booking" |
 
@@ -10596,8 +10596,8 @@ Response:
 - Status changes from `IN_PROGRESS` to `COMPLETED`, and `completedAt` is set to now.
 - The payment is still held. If the customer never calls `confirmServiceDelivery`, it's released to the provider's wallet automatically 7 days after `completedAt`, unless a dispute is opened first.
 - The customer receives the socket event `booking:completed` with `{ bookingId, booking }`. `booking` is a short summary, not the full booking: `id`, `status`, `scheduledDate`, `scheduledTime`, `totalAmount`, `cancellationReason`, `updatedAt`, `service { id name }`, `provider { id businessName }` and `user { id firstName lastName profilePhoto }`. Call [`booking`](#booking) for anything else.
-- The customer gets an in-app notification of type `BOOKING_COMPLETED`, titled `Service Completed`, with the message `Your service {serviceName} has been completed. Please leave a review!`.
-- The customer gets a push notification titled `Booking Completed` with the message `Your booking for {serviceName} is complete. Leave a review!` and data action `completed`.
+- The customer gets an in-app notification of type `BOOKING_COMPLETED`, titled `Service Completed`, with the message `Your provider has marked {serviceName} as done. Please confirm the job in the app, or raise a dispute if something is wrong.`.
+- The customer gets a push notification titled `Booking Completed` with the message `Your provider marked {serviceName} as done. Please confirm the job in the app.` and data action `completed`.
 
 **Errors**
 
@@ -10612,7 +10612,7 @@ Response:
 | `INVALID_BOOKING_STATUS` | Cannot complete a booking with status: {status}. Service must be IN_PROGRESS. | The booking isn't `IN_PROGRESS` |
 | `INVALID_BOOKING_STATUS` | This booking has changed. Please refresh and try again. | The booking was cancelled or disputed while this request was running |
 
-**Notes**: after this, the customer can confirm delivery (`confirmServiceDelivery`), leave a review (`createReview`) or open a dispute (`createDispute`). A block made after the booking was accepted doesn't stop completion.
+**Notes**: after this, the customer can confirm delivery (`confirmServiceDelivery`), leave a review (`createReview`) or open a dispute (`createDispute`). If they don't confirm, the provider can remind them with [`remindCustomerToConfirm`](#remindcustomertoconfirm). A block made after the booking was accepted doesn't stop completion.
 
 ### `confirmServiceDelivery`
 
@@ -10710,6 +10710,75 @@ Response:
 
 - Either party can open a dispute (`createDispute`) until the payment is due for release: `paymentReleaseAt`, which this confirmation sets to 24 hours from now, or 7 days after completion if the customer never confirms. A dispute moves the booking to `DISPUTED`, and nothing is released while it's disputed. Confirming early therefore shortens the time left to dispute.
 - Show a countdown from `paymentReleaseAt`, and treat `paymentReleasedAt` being set as "provider paid".
+
+### `remindCustomerToConfirm`
+
+**Mutation** · **Who can call it:** Signed-in user with the `SERVICE_PROVIDER` role; must be the booking's provider · **Strict rate limit:** one reminder per booking every 12 hours
+
+The provider reminds the customer to confirm a job they've marked as done. The customer gets an in-app notification and a push asking them to confirm, or to raise a dispute before the payment is released automatically.
+
+Show a "Remind customer to confirm" button on a provider's booking when all of these are true: `status` is `COMPLETED`, `customerConfirmedAt` is null, `paymentReleasedAt` is null and the booking is paid. Disable it until 12 hours after `confirmationReminderSentAt`, or until `nextReminderAt` from the last reminder.
+
+**Arguments**
+
+| Argument | Type | Required | Rules and notes |
+|---|---|---|---|
+| `bookingId` | `ID!` | Yes | The booking. It must be `COMPLETED`, paid, and neither confirmed nor released. |
+
+**Example**
+
+```graphql
+mutation RemindCustomerToConfirm($bookingId: ID!) {
+  remindCustomerToConfirm(bookingId: $bookingId) {
+    bookingId
+    sentAt
+    nextReminderAt
+    autoReleaseAt
+  }
+}
+```
+
+**Success**
+
+```json
+{
+  "data": {
+    "remindCustomerToConfirm": {
+      "bookingId": "66e2b7c1a4f3d2e1b0c9a8f7",
+      "sentAt": "2026-09-21T09:00:00.000Z",
+      "nextReminderAt": "2026-09-21T21:00:00.000Z",
+      "autoReleaseAt": "2026-09-27T14:52:18.045Z"
+    }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `sentAt` | When this reminder was sent. The booking's `confirmationReminderSentAt` is now this time. |
+| `nextReminderAt` | The provider can send the next reminder from this time (12 hours later) |
+| `autoReleaseAt` | When the payment is released to the provider automatically if the customer neither confirms nor disputes: 7 days after `completedAt` |
+
+- The customer gets an in-app notification of type `BOOKING_COMPLETED` (it also arrives as `notification:new`), titled `Please confirm your job`, with the message `{businessName} has asked you to confirm that {serviceName} is done. If everything is fine, confirm the job in the app. If something is wrong, raise a dispute before {autoReleaseAt} (Lagos time), when the payment is released to the provider automatically.` The date is shown like `27 Sep 2026 at 15:52`.
+- The customer gets a push with the same title and message, and data `{ "type": "BOOKING", "bookingId": "…", "action": "confirm_reminder" }`. Tapping it should open the booking with the Confirm and Report a problem buttons.
+- If the in-app notification can't be saved, the request fails and nothing counts against the 12 hours. If only the push fails, the reminder still counts, because the in-app notification was saved.
+
+**Errors**
+
+| Code | Message | When |
+|---|---|---|
+| `BAD_USER_INPUT` | bookingId is not a valid ID | `bookingId` isn't a 24-character hex ObjectId |
+| `UNAUTHENTICATED` | You must be logged in to perform this action | No valid access token |
+| `UNAUTHORIZED` | You do not have permission to perform this action | The caller's role isn't `SERVICE_PROVIDER` |
+| `PROVIDER_NOT_FOUND` | Provider profile not found | The caller has no provider profile |
+| `BOOKING_NOT_FOUND` | Booking not found | No booking has this ID |
+| `UNAUTHORIZED` | You can only send reminders for your own bookings | The booking belongs to another provider |
+| `INVALID_BOOKING_STATUS` | Cannot send a reminder for a booking with status: {status}. Mark the job as done first. | The booking isn't `COMPLETED`, including a `DISPUTED` booking |
+| `ALREADY_CONFIRMED` | The customer has already confirmed this job | `customerConfirmedAt` is set |
+| `PAYMENT_ALREADY_RELEASED` | The payment for this job has already been released | `paymentReleasedAt` is set |
+| `PAYMENT_NOT_COMPLETED` | The customer can only confirm a job that has been paid for | The booking has no completed payment |
+| `REMINDER_TOO_SOON` | You can send another reminder on {date} (Lagos time). | A reminder was sent in the last 12 hours. `extensions.nextReminderAt` is the ISO time the next one is allowed. |
+| `INVALID_BOOKING_STATUS` | This booking has changed. Please refresh and try again. | The booking was confirmed, disputed or released while this request was running, or another reminder was sent at the same moment |
 
 ### `cancelBooking`
 
@@ -23585,7 +23654,7 @@ Every error code the operations in Part 3 can return, and which operations retur
 | `ACCOUNT_RESTRICTED` | [`initializePayment`](#initializepayment), [`payWithWallet`](#paywithwallet), [`requestWithdrawal`](#requestwithdrawal) |
 | `ACCOUNT_SUSPENDED` | [`adminLogin`](#adminlogin) |
 | `ADJUSTMENT_LIMIT_EXCEEDED` | [`adjustWalletBalance`](#adjustwalletbalance) |
-| `ALREADY_CONFIRMED` | [`confirmServiceDelivery`](#confirmservicedelivery) |
+| `ALREADY_CONFIRMED` | [`confirmServiceDelivery`](#confirmservicedelivery), [`remindCustomerToConfirm`](#remindcustomertoconfirm) |
 | `ALREADY_FAVOURITED` | [`addFavourite`](#addfavourite) |
 | `ALREADY_IN_ROLE` | [`switchActiveRole`](#switchactiverole) |
 | `ALREADY_LIKED` | [`likeProvider`](#likeprovider) |
@@ -23606,7 +23675,7 @@ Every error code the operations in Part 3 can return, and which operations retur
 | `BOOKING_CHANGED` | [`adminCancelBooking`](#admincancelbooking), [`cancelBooking`](#cancelbooking) |
 | `BOOKING_NOT_ALLOWED` | [`acceptBooking`](#acceptbooking), [`createBooking`](#createbooking) |
 | `BOOKING_NOT_COMPLETED` | [`createReview`](#createreview) |
-| `BOOKING_NOT_FOUND` | [`acceptBooking`](#acceptbooking), [`adminCancelBooking`](#admincancelbooking), [`booking`](#booking), [`cancelBooking`](#cancelbooking), [`completeService`](#completeservice), [`confirmServiceDelivery`](#confirmservicedelivery), [`initializePayment`](#initializepayment), [`payWithWallet`](#paywithwallet), [`rejectBooking`](#rejectbooking), [`startService`](#startservice), [`updateBooking`](#updatebooking) |
+| `BOOKING_NOT_FOUND` | [`acceptBooking`](#acceptbooking), [`adminCancelBooking`](#admincancelbooking), [`booking`](#booking), [`cancelBooking`](#cancelbooking), [`completeService`](#completeservice), [`confirmServiceDelivery`](#confirmservicedelivery), [`initializePayment`](#initializepayment), [`payWithWallet`](#paywithwallet), [`rejectBooking`](#rejectbooking), [`remindCustomerToConfirm`](#remindcustomertoconfirm), [`startService`](#startservice), [`updateBooking`](#updatebooking) |
 | `CANCELLATION_WINDOW_PASSED` | [`cancelBooking`](#cancelbooking) |
 | `CANNOT_REPORT_SELF` | [`createReport`](#createreport) |
 | `CATEGORY_INACTIVE` | [`createService`](#createservice), [`updateService`](#updateservice) |
@@ -23638,7 +23707,7 @@ Every error code the operations in Part 3 can return, and which operations retur
 | `INVALID_AMOUNT` | [`adjustWalletBalance`](#adjustwalletbalance), [`payWithWallet`](#paywithwallet) |
 | `INVALID_ATTACHMENT` | [`sendMessage`](#sendmessage) |
 | `INVALID_BANK_CODE` | [`addBankAccount`](#addbankaccount), [`verifyBankAccount`](#verifybankaccount) |
-| `INVALID_BOOKING_STATUS` | [`acceptBooking`](#acceptbooking), [`adminCancelBooking`](#admincancelbooking), [`cancelBooking`](#cancelbooking), [`completeService`](#completeservice), [`confirmServiceDelivery`](#confirmservicedelivery), [`createDispute`](#createdispute), [`initializePayment`](#initializepayment), [`payWithWallet`](#paywithwallet), [`processRefund`](#processrefund), [`rejectBooking`](#rejectbooking), [`startService`](#startservice), [`updateBooking`](#updatebooking) |
+| `INVALID_BOOKING_STATUS` | [`acceptBooking`](#acceptbooking), [`adminCancelBooking`](#admincancelbooking), [`cancelBooking`](#cancelbooking), [`completeService`](#completeservice), [`confirmServiceDelivery`](#confirmservicedelivery), [`createDispute`](#createdispute), [`initializePayment`](#initializepayment), [`payWithWallet`](#paywithwallet), [`processRefund`](#processrefund), [`rejectBooking`](#rejectbooking), [`remindCustomerToConfirm`](#remindcustomertoconfirm), [`startService`](#startservice), [`updateBooking`](#updatebooking) |
 | `INVALID_BOOKING_TIME` | [`createBooking`](#createbooking), [`updateBooking`](#updatebooking) |
 | `INVALID_COMMISSION_RATE` | [`updateCommissionRate`](#updatecommissionrate) |
 | `INVALID_CREDENTIALS` | [`adminLogin`](#adminlogin), [`login`](#login) |
@@ -23687,19 +23756,20 @@ Every error code the operations in Part 3 can return, and which operations retur
 | `OTP_NOT_FOUND` | [`adminResetPassword`](#adminresetpassword), [`verifyEmail`](#verifyemail) |
 | `PAYLOAD_TOO_LARGE` | [`uploadProfilePhoto`](#uploadprofilephoto), [`uploadProviderDocuments`](#uploadproviderdocuments), [`uploadProviderImages`](#uploadproviderimages), [`uploadServiceImages`](#uploadserviceimages) |
 | `PAYMENT_ALREADY_COMPLETED` | [`initializePayment`](#initializepayment), [`payWithWallet`](#paywithwallet), [`startTransferPayment`](#starttransferpayment) |
-| `PAYMENT_ALREADY_RELEASED` | [`adminCancelBooking`](#admincancelbooking), [`cancelBooking`](#cancelbooking), [`processRefund`](#processrefund), [`resolveDispute`](#resolvedispute) |
-| `PAYMENT_NOT_COMPLETED` | [`confirmServiceDelivery`](#confirmservicedelivery) |
+| `PAYMENT_ALREADY_RELEASED` | [`adminCancelBooking`](#admincancelbooking), [`cancelBooking`](#cancelbooking), [`processRefund`](#processrefund), [`remindCustomerToConfirm`](#remindcustomertoconfirm), [`resolveDispute`](#resolvedispute) |
+| `PAYMENT_NOT_COMPLETED` | [`confirmServiceDelivery`](#confirmservicedelivery), [`remindCustomerToConfirm`](#remindcustomertoconfirm) |
 | `PAYMENT_NOT_FOUND` | [`payment`](#payment), [`processRefund`](#processrefund), [`verifyPayment`](#verifypayment), [`checkTransferPayment`](#checktransferpayment) |
 | `PAYMENT_REQUIRED` | [`startService`](#startservice) |
 | `PAYSTACK_ERROR` | [`addBankAccount`](#addbankaccount), [`banks`](#banks), [`initializePayment`](#initializepayment), [`processWithdrawal`](#processwithdrawal), [`suggestBankFromAccountNumber`](#suggestbankfromaccountnumber), [`verifyBankAccount`](#verifybankaccount), [`verifyPayment`](#verifypayment) |
 | `PENDING_WITHDRAWAL_EXISTS` | [`requestWithdrawal`](#requestwithdrawal) |
 | `PENDING_WITHDRAWALS` | [`removeBankAccount`](#removebankaccount) |
-| `PROVIDER_NOT_FOUND` | 29 operations, including [`acceptBooking`](#acceptbooking), [`addBankAccount`](#addbankaccount), [`addProviderDocuments`](#addproviderdocuments), [`bankAccount`](#bankaccount), [`cancelWithdrawal`](#cancelwithdrawal), [`completeService`](#completeservice), [`disablePayoutSchedule`](#disablepayoutschedule), [`myBankAccounts`](#mybankaccounts) |
+| `PROVIDER_NOT_FOUND` | 30 operations, including [`acceptBooking`](#acceptbooking), [`addBankAccount`](#addbankaccount), [`addProviderDocuments`](#addproviderdocuments), [`bankAccount`](#bankaccount), [`cancelWithdrawal`](#cancelwithdrawal), [`completeService`](#completeservice), [`disablePayoutSchedule`](#disablepayoutschedule), [`myBankAccounts`](#mybankaccounts) |
 | `PROVIDER_NOT_VERIFIED` | [`createBooking`](#createbooking), [`createService`](#createservice) |
 | `PROVIDER_RESTRICTED` | [`processWithdrawal`](#processwithdrawal) |
 | `RATE_LIMIT_EXCEEDED` | [`addBankAccount`](#addbankaccount), [`verifyBankAccount`](#verifybankaccount) |
 | `RATE_LIMITED` | [`adminBroadcastNotification`](#adminbroadcastnotification), [`blockUser`](#blockuser), [`createReport`](#createreport), [`forgotPassword`](#forgotpassword), [`login`](#login), [`register`](#register), [`resendVerificationOtp`](#resendverificationotp), [`resetPassword`](#resetpassword), [`sendMessage`](#sendmessage), [`sendSystemAnnouncement`](#sendsystemannouncement), [`startConversation`](#startconversation), [`superAdminBroadcastNotification`](#superadminbroadcastnotification), [`uploadProfilePhoto`](#uploadprofilephoto), [`uploadProviderDocuments`](#uploadproviderdocuments), [`uploadProviderImages`](#uploadproviderimages), [`uploadServiceImages`](#uploadserviceimages), [`verifyEmail`](#verifyemail) |
 | `REFUND_AMOUNT_REQUIRED` | [`resolveDispute`](#resolvedispute) |
+| `REMINDER_TOO_SOON` | [`remindCustomerToConfirm`](#remindcustomertoconfirm) |
 | `RESET_EXPIRED` | [`resetPassword`](#resetpassword) |
 | `SAME_PASSWORD` | [`changePassword`](#changepassword) |
 | `SELF_ACTION_FORBIDDEN` | [`banUser`](#banuser), [`resolveReport`](#resolvereport), [`restrictUser`](#restrictuser) |
@@ -23717,7 +23787,7 @@ Every error code the operations in Part 3 can return, and which operations retur
 | `TRANSFER_PAYMENT_UNAVAILABLE` | [`checkTransferPayment`](#checktransferpayment), [`startTransferPayment`](#starttransferpayment) |
 | `TRANSFER_UNCONFIRMED` | [`processWithdrawal`](#processwithdrawal) |
 | `UNAUTHENTICATED` | 201 operations, including [`acceptBooking`](#acceptbooking), [`acceptTerms`](#acceptterms), [`activateAdmin`](#activateadmin), [`activateUser`](#activateuser), [`addBankAccount`](#addbankaccount), [`addDisputeEvidence`](#adddisputeevidence), [`addFavourite`](#addfavourite), [`addProviderDocuments`](#addproviderdocuments) |
-| `UNAUTHORIZED` | 119 operations, including [`acceptBooking`](#acceptbooking), [`activateAdmin`](#activateadmin), [`activateUser`](#activateuser), [`addBankAccount`](#addbankaccount), [`addProviderDocuments`](#addproviderdocuments), [`adjustWalletBalance`](#adjustwalletbalance), [`admin`](#admin), [`adminBroadcastNotification`](#adminbroadcastnotification) |
+| `UNAUTHORIZED` | 120 operations, including [`acceptBooking`](#acceptbooking), [`activateAdmin`](#activateadmin), [`activateUser`](#activateuser), [`addBankAccount`](#addbankaccount), [`addProviderDocuments`](#addproviderdocuments), [`adjustWalletBalance`](#adjustwalletbalance), [`admin`](#admin), [`adminBroadcastNotification`](#adminbroadcastnotification) |
 | `UPDATE_WINDOW_EXPIRED` | [`updateReview`](#updatereview) |
 | `UPLOAD_FAILED` | [`uploadProfilePhoto`](#uploadprofilephoto), [`uploadProviderDocuments`](#uploadproviderdocuments), [`uploadProviderImages`](#uploadproviderimages), [`uploadServiceImages`](#uploadserviceimages) |
 | `USER_ALREADY_EXISTS` | [`adminRequestEmailChange`](#adminrequestemailchange), [`confirmEmailChange`](#confirmemailchange), [`createAdmin`](#createadmin), [`register`](#register), [`requestEmailChange`](#requestemailchange) |
@@ -24006,6 +24076,17 @@ enum ServiceStatus {
   ACTIVE
   INACTIVE
   SUSPENDED
+}
+```
+
+#### `TransferCheckoutStatus`
+
+```graphql
+# Where a one-time 9PSB account stands: OPEN accepts payment until expiresAt
+enum TransferCheckoutStatus {
+  OPEN
+  PAID
+  EXPIRED
 }
 ```
 
@@ -25024,6 +25105,8 @@ type Booking {
   customerConfirmedAt: String
   paymentReleaseAt: String
   paymentReleasedAt: String
+  # When the provider last reminded the customer to confirm the job
+  confirmationReminderSentAt: String
   createdAt: String!
   updatedAt: String!
 }
@@ -25104,6 +25187,20 @@ type BrowseProviderUser {
 type CanReviewResponse {
   canReview: Boolean!
   reason: String
+}
+```
+
+#### `ConfirmationReminder`
+
+```graphql
+# A provider's reminder to the customer to confirm a finished job
+type ConfirmationReminder {
+  bookingId: ID!
+  sentAt: String!
+  # The provider can send the next reminder from this time
+  nextReminderAt: String!
+  # When the payment is released automatically if the customer doesn't confirm
+  autoReleaseAt: String
 }
 ```
 
@@ -26619,6 +26716,41 @@ type TransactionStatusBreakdown {
   pending: Int!
   failed: Int!
   refunded: Int!
+}
+```
+
+#### `TransferPaymentCheck`
+
+```graphql
+# Result of checking whether a bank transfer has arrived
+type TransferPaymentCheck {
+  payment: Payment!
+  reference: String!
+  accountNumber: String!
+  accountName: String!
+  bankName: String!
+  amount: Float!
+  expiresAt: String!
+  status: TransferCheckoutStatus!
+  paid: Boolean!
+  message: String!
+}
+```
+
+#### `TransferPaymentDetails`
+
+```graphql
+# A one-time bank account to pay a booking into by transfer (9PSB). It
+# accepts exactly the amount until expiresAt.
+type TransferPaymentDetails {
+  payment: Payment!
+  reference: String!
+  accountNumber: String!
+  accountName: String!
+  bankName: String!
+  amount: Float!
+  expiresAt: String!
+  status: TransferCheckoutStatus!
 }
 ```
 

@@ -388,6 +388,7 @@ model Booking {
   customerConfirmedAt   DateTime?     // When customer confirmed delivery
   paymentReleaseAt      DateTime?     // When payment will be auto-released (24h after confirmation)
   paymentReleasedAt     DateTime?     // When payment was actually released to provider
+  confirmationReminderSentAt DateTime? // When the provider last reminded the customer to confirm
   
   cancelledAt   DateTime?
   cancellationReason String?

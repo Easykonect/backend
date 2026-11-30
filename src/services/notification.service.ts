@@ -499,7 +499,7 @@ export const notifyBookingCompleted = async (
     userId,
     type: NotificationType.BOOKING_COMPLETED,
     title: 'Service Completed',
-    message: `Your service ${serviceName} has been completed. Please leave a review!`,
+    message: `Your provider has marked ${serviceName} as done. Please confirm the job in the app, or raise a dispute if something is wrong.`,
     entityType: 'booking',
     entityId: bookingId,
   });

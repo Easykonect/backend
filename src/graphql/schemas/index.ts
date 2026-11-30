@@ -313,8 +313,20 @@ export const typeDefs = gql`
     customerConfirmedAt: String
     paymentReleaseAt: String
     paymentReleasedAt: String
+    # When the provider last reminded the customer to confirm the job
+    confirmationReminderSentAt: String
     createdAt: String!
     updatedAt: String!
+  }
+
+  # A provider's reminder to the customer to confirm a finished job
+  type ConfirmationReminder {
+    bookingId: ID!
+    sentAt: String!
+    # The provider can send the next reminder from this time
+    nextReminderAt: String!
+    # When the payment is released automatically if the customer doesn't confirm
+    autoReleaseAt: String
   }
 
   # Payment
@@ -2897,6 +2909,10 @@ export const typeDefs = gql`
     # Confirm service delivery (USER only). The payment is released to the provider
     # 24 hours later; either party can raise a dispute until it is released
     confirmServiceDelivery(bookingId: ID!): Booking!
+
+    # Remind the customer to confirm a completed job (PROVIDER only), at most
+    # once every 12 hours per booking
+    remindCustomerToConfirm(bookingId: ID!): ConfirmationReminder!
 
     # ==================
     # Booking Management (Admin)

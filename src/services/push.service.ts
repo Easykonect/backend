@@ -1058,7 +1058,7 @@ export const sendBookingPush = async (
     accepted: `Your booking for ${serviceName} has been accepted`,
     rejected: `Your booking for ${serviceName} was not accepted`,
     started: `Your service ${serviceName} has started`,
-    completed: `Your booking for ${serviceName} is complete. Leave a review!`,
+    completed: `Your provider marked ${serviceName} as done. Please confirm the job in the app.`,
     cancelled: `The booking for ${serviceName} has been cancelled`,
   };
 

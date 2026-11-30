@@ -874,7 +874,7 @@ describe('sendBookingPush', () => {
 
     const body = sentBody();
     expect(body.headings.en).toBe('Booking Completed');
-    expect(body.contents.en).toContain('Leave a review');
+    expect(body.contents.en).toBe('Your provider marked Electrical as done. Please confirm the job in the app.');
   });
 
   it('should send cancelled booking notification', async () => {
