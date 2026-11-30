@@ -445,6 +445,69 @@ model Payment {
   @@map("payments")
 }
 
+// ==================
+// Bank transfer payments (9PSB one-time accounts)
+// ==================
+
+enum TransferCheckoutStatus {
+  OPEN     // Accepting payment until expiresAt
+  PAID     // A payment arrived
+  EXPIRED  // Nothing arrived, and it is no longer checked
+}
+
+// A one-time 9PSB account issued for paying one booking
+model TransferCheckout {
+  id            String                 @id @default(auto()) @map("_id") @db.ObjectId
+  paymentId     String                 @db.ObjectId
+  bookingId     String                 @db.ObjectId
+
+  // Our reference for the account, also kept in Payment.transactionRefs
+  reference     String                 @unique
+  accountNumber String
+  accountName   String
+  bankName      String
+  amount        Float                  // The exact amount (naira) the account accepts
+  expiresAt     DateTime
+
+  status        TransferCheckoutStatus @default(OPEN)
+  // The first payment into the account, which pays the booking. Any later one
+  // is a second payment.
+  paidSessionId String?
+  paidAt        DateTime?
+  lastCheckedAt DateTime?
+
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@index([bookingId, status])
+  @@index([status, expiresAt])
+  @@map("transfer_checkouts")
+}
+
+// A payment 9PSB reported into one of our accounts, recorded once per transfer
+model TransferInflow {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  sessionId      String   @unique  // The NIP session id of the transfer
+  reference      String?           // Our checkout reference, when 9PSB gives one
+  accountNumber  String
+  amount         Float             // Naira
+  senderName     String?
+  senderAccount  String?
+  senderBankName String?
+  paidAt         DateTime?
+
+  // APPLIED, ALREADY_APPLIED, CREDITED_TO_WALLET, AMOUNT_MISMATCH or UNMATCHED
+  outcome        String?
+  paymentId      String?  @db.ObjectId
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([reference])
+  @@index([outcome, createdAt])
+  @@map("transfer_inflows")
+}
+
 model Review {
   id          String          @id @default(auto()) @map("_id") @db.ObjectId
   bookingId   String          @unique @db.ObjectId
@@ -871,7 +934,11 @@ model ProviderBankAccount {
   
   // Paystack recipient code for transfers
   recipientCode   String?
-  
+
+  // The bank's code in 9PSB's bank list. bankCode is Paystack's, which differs
+  // for many banks (OPay, PalmPay, Kuda, Moniepoint, Globus, Parallex).
+  nipBankCode     String?
+
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   

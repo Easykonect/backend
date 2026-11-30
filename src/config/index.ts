@@ -148,6 +148,25 @@ export const config = {
       secretKey: process.env.PAYSTACK_SECRET_KEY || '',
       publicKey: process.env.PAYSTACK_PUBLIC_KEY || '',
     },
+    // 9PSB (9 Payment Service Bank): virtual accounts for collections and fund
+    // transfers. One key pair covers both services.
+    ninePsb: {
+      baseUrl: (process.env.NINEPSB_BASE_URL || 'https://baastest.9psb.com.ng').replace(/\/+$/, ''),
+      publicKey: process.env.NINEPSB_PUBLIC_KEY || '',
+      privateKey: process.env.NINEPSB_PRIVATE_KEY || '',
+      // Basic-auth credentials we give 9PSB for the payment notification endpoint;
+      // the password is also the key in each notification's hash
+      notificationUsername: process.env.NINEPSB_NOTIFICATION_USERNAME || '',
+      notificationPassword: process.env.NINEPSB_NOTIFICATION_PASSWORD || '',
+      // Lets customers pay by bank transfer into a one-time account. Off until the
+      // switch from Paystack; notifications are still processed while off.
+      transferPaymentsEnabled: process.env.NINEPSB_TRANSFER_PAYMENTS_ENABLED === 'true',
+      // How long a one-time account accepts payment (9PSB allows 1-24)
+      accountExpiryHours: Math.min(
+        24,
+        Math.max(1, parseInt(process.env.NINEPSB_ACCOUNT_EXPIRY_HOURS || '', 10) || 2)
+      ),
+    },
     stripe: {
       secretKey: process.env.STRIPE_SECRET_KEY || '',
       publicKey: process.env.STRIPE_PUBLIC_KEY || '',

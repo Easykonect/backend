@@ -275,6 +275,10 @@ async function processBackgroundJob(job: Job<BackgroundJobData>): Promise<void> 
       await reconcileWithdrawals();
       break;
 
+    case 'RECONCILE_TRANSFER_PAYMENTS':
+      await reconcileTransferPayments();
+      break;
+
     case 'PROCESS_SCHEDULED_PAYOUTS':
       await runScheduledPayouts();
       break;
@@ -304,6 +308,24 @@ async function reconcileWithdrawals(): Promise<{ checked: number; settled: numbe
   const { reconcileProcessingWithdrawals } = await import('@/services/withdrawal.service');
   const result = await reconcileProcessingWithdrawals();
   console.log(`🏦 Checked ${result.checked} processing withdrawals, settled ${result.settled}`);
+  return result;
+}
+
+/**
+ * Apply bank transfers 9PSB didn't notify us about, and stop checking
+ * one-time accounts a day after they expire
+ */
+async function reconcileTransferPayments(): Promise<{ checked: number; applied: number }> {
+  const { isNinePsbConfigured } = await import('@/lib/ninepsb');
+  if (!isNinePsbConfigured()) return { checked: 0, applied: 0 };
+
+  const { reconcileTransferCheckouts } = await import('@/services/transfer-payment.service');
+  const result = await reconcileTransferCheckouts();
+  if (result.checked > 0 || result.expired > 0) {
+    console.log(
+      `🏦 Checked ${result.checked} bank transfer accounts: ${result.applied} payments applied, ${result.failed} checks failed, ${result.expired} expired`
+    );
+  }
   return result;
 }
 
@@ -390,6 +412,14 @@ export async function scheduleRecurringJobs(): Promise<void> {
     { jobType: 'RECONCILE_WITHDRAWALS' },
     '*/30 * * * *', // Every 30 minutes
     'reconcile-withdrawals'
+  );
+
+  // Look for bank transfers 9PSB hasn't notified us about every 10 minutes
+  await manager.addScheduledJob<BackgroundJobData>(
+    QUEUE_NAMES.BACKGROUND,
+    { jobType: 'RECONCILE_TRANSFER_PAYMENTS' },
+    '*/10 * * * *', // Every 10 minutes
+    'reconcile-transfer-payments'
   );
 
   // Request scheduled payouts once a day at 08:00 Lagos time, whatever the

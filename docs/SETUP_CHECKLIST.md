@@ -44,6 +44,13 @@ COMMISSION_RATE        → Starting commission as a decimal → 0.07 for 7% (a S
 JWT_SECRET             → Generate:  node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 PAYSTACK_SECRET_KEY    → Paystack       → Settings → API Keys
 PAYSTACK_PUBLIC_KEY    → Paystack       → Settings → API Keys
+NINEPSB_BASE_URL       → 9PSB           → https://baastest.9psb.com.ng for the sandbox; 9PSB gives the live address
+NINEPSB_PUBLIC_KEY     → 9PSB           → the "publickey" 9PSB issued (Virtual Account and Fund Transfer)
+NINEPSB_PRIVATE_KEY    → 9PSB           → the "privatekey" 9PSB issued
+NINEPSB_NOTIFICATION_USERNAME → Choose one → give it to 9PSB with https://api.easykonnet.com/api/webhooks/9psb
+NINEPSB_NOTIFICATION_PASSWORD → Generate:  node -e "console.log(require('crypto').randomBytes(24).toString('hex'))" → give it to 9PSB too
+NINEPSB_TRANSFER_PAYMENTS_ENABLED → true lets customers pay by bank transfer; leave unset until the switch from Paystack
+NINEPSB_ACCOUNT_EXPIRY_HOURS → How long a one-time account accepts payment, 1-24 → default 2
 CLOUDINARY_CLOUD_NAME  → Cloudinary     → Dashboard
 CLOUDINARY_API_KEY     → Cloudinary     → Dashboard
 CLOUDINARY_API_SECRET  → Cloudinary     → Dashboard

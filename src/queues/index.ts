@@ -62,6 +62,7 @@ export interface BackgroundJobData {
     | 'UNLOCK_STALE_WALLETS'
     | 'PROCESS_AUTOMATIC_PAYMENT_RELEASES'
     | 'RECONCILE_WITHDRAWALS'
+    | 'RECONCILE_TRANSFER_PAYMENTS'
     | 'PROCESS_SCHEDULED_PAYOUTS';
   data?: Record<string, unknown>;
 }

@@ -112,7 +112,7 @@ const paymentDetailsInclude = {
 /**
  * Get payment by ID with booking details
  */
-const getPaymentWithDetails = async (paymentId: string) => {
+export const getPaymentWithDetails = async (paymentId: string) => {
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
     include: paymentDetailsInclude,
@@ -158,7 +158,7 @@ const canViewPayment = (
  * The split recorded on a payment: the commission fixed on the booking when
  * it was created, and the rest for the provider
  */
-const paymentSplit = (booking: { totalAmount: number; commission: number }) => {
+export const paymentSplit = (booking: { totalAmount: number; commission: number }) => {
   const amountKobo = nairaToKobo(booking.totalAmount);
   const commissionKobo = Math.min(nairaToKobo(booking.commission), amountKobo);
 
@@ -172,7 +172,7 @@ const paymentSplit = (booking: { totalAmount: number; commission: number }) => {
 /**
  * Tell every active admin about a payment that needs manual action
  */
-const alertAdmins = async (title: string, message: string, metadata: Record<string, unknown>) => {
+export const alertAdmins = async (title: string, message: string, metadata: Record<string, unknown>) => {
   captureException(new Error(title), { tags: { area: 'payments' }, extra: { message, ...metadata } });
 
   try {
@@ -203,7 +203,7 @@ const PERMANENT_WEBHOOK_ERRORS = new Set([
 /**
  * Format payment response for GraphQL
  */
-const formatPaymentResponse = (payment: any) => {
+export const formatPaymentResponse = (payment: any) => {
   return {
     id: payment.id,
     bookingId: payment.bookingId,
@@ -294,7 +294,7 @@ const alreadyApplied = (payment: Awaited<ReturnType<typeof getPaymentWithDetails
  * are kept, since the customer may still pay on an older checkout. A payment
  * that completed in the meantime is never reopened.
  */
-const recordCheckout = async (
+export const recordCheckout = async (
   bookingId: string,
   existing: { transactionRef: string | null; transactionRefs: string[] } | null,
   reference: string,
@@ -348,29 +348,11 @@ const recordCheckout = async (
 };
 
 /**
- * Initialize payment for a booking
- * Creates a Paystack payment link for the customer
+ * The customer's booking, checked that it can be paid for now: it's theirs,
+ * the provider has accepted it, it isn't paid yet and the customer isn't
+ * restricted
  */
-export const initializePayment = async (
-  userId: string,
-  input: InitializePaymentInput
-) => {
-  const { bookingId, callbackUrl, returnDeepLink } = input;
-
-  if (returnDeepLink && !isAllowedReturnLink(returnDeepLink)) {
-    throw new GraphQLError('returnDeepLink must be a link into the Easykonnet app', {
-      extensions: { code: 'INVALID_RETURN_LINK' }
-    });
-  }
-
-  // callbackUrl is only used without returnDeepLink, so only checked then
-  if (!returnDeepLink && callbackUrl && !isAllowedCallbackUrl(callbackUrl)) {
-    throw new GraphQLError('callbackUrl must be a page on the Easykonnet website', {
-      extensions: { code: 'INVALID_RETURN_LINK' }
-    });
-  }
-
-  // Get booking with user details
+export const getPayableBooking = async (userId: string, bookingId: string) => {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
     include: {
@@ -414,6 +396,34 @@ export const initializePayment = async (
       extensions: { code: 'ACCOUNT_RESTRICTED' }
     });
   }
+
+  return booking;
+};
+
+/**
+ * Initialize payment for a booking
+ * Creates a Paystack payment link for the customer
+ */
+export const initializePayment = async (
+  userId: string,
+  input: InitializePaymentInput
+) => {
+  const { bookingId, callbackUrl, returnDeepLink } = input;
+
+  if (returnDeepLink && !isAllowedReturnLink(returnDeepLink)) {
+    throw new GraphQLError('returnDeepLink must be a link into the Easykonnet app', {
+      extensions: { code: 'INVALID_RETURN_LINK' }
+    });
+  }
+
+  // callbackUrl is only used without returnDeepLink, so only checked then
+  if (!returnDeepLink && callbackUrl && !isAllowedCallbackUrl(callbackUrl)) {
+    throw new GraphQLError('callbackUrl must be a page on the Easykonnet website', {
+      extensions: { code: 'INVALID_RETURN_LINK' }
+    });
+  }
+
+  const booking = await getPayableBooking(userId, bookingId);
 
   // Calculate amounts
   const { amountKobo, commission, providerPayout } = paymentSplit(booking);
@@ -523,25 +533,41 @@ export const initializePayment = async (
 // Payment Verification
 // ==========================================
 
-type ChargeOutcome =
+export type ChargeOutcome =
   | { kind: 'already' }
   | { kind: 'completed' }
   | { kind: 'duplicate' | 'unapplied'; creditedNow: boolean };
 
+/** A successful charge, from Paystack or a 9PSB bank transfer */
+export interface ChargeDetails {
+  amountKobo: number;
+  paidAt: Date;
+  // Paystack's channel, or "bank_transfer" for a 9PSB transfer
+  channel: string | null;
+  // What the processor kept, in naira
+  feeNaira: number;
+}
+
+const paystackCharge = (data: PaystackVerifyResponse['data']): ChargeDetails => ({
+  amountKobo: data.amount,
+  paidAt: new Date(data.paid_at || Date.now()),
+  channel: data.channel,
+  feeNaira: koboToNaira(data.fees ?? 0),
+});
+
 /**
- * Apply a successful Paystack charge. If its booking can't take it (the
- * booking was cancelled or disputed, or was already paid on another checkout)
- * the amount is credited to the customer's wallet instead, once per charge.
+ * Apply a successful charge. If its booking can't take it (the booking was
+ * cancelled or disputed, or was already paid on another checkout) the amount
+ * is credited to the customer's wallet instead, once per charge.
+ * `transactionRef` identifies the charge: a second charge must use another.
  */
-const applySuccessfulCharge = async (
+export const applySuccessfulCharge = async (
   payment: { id: string; bookingId: string; booking: { userId: string } },
   transactionRef: string,
-  data: PaystackVerifyResponse['data']
+  charge: ChargeDetails
 ): Promise<ChargeOutcome> => {
   // Created before the transaction: a failed create would abort it
   const wallet = await ensureWallet(payment.booking.userId);
-  const paidAt = new Date(data.paid_at || Date.now());
-  const paystackFee = koboToNaira(data.fees ?? 0);
   const creditReference = LedgerReference.unappliedCharge(transactionRef);
 
   return withTransaction(async (tx): Promise<ChargeOutcome> => {
@@ -585,9 +611,9 @@ const applySuccessfulCharge = async (
             status: PaymentStatus.COMPLETED,
             // The reference that was actually charged
             transactionRef,
-            paymentMethod: data.channel,
-            paidAt,
-            paystackFee,
+            paymentMethod: charge.channel,
+            paidAt: charge.paidAt,
+            paystackFee: charge.feeNaira,
           },
         });
         return { kind: 'completed' };
@@ -596,7 +622,7 @@ const applySuccessfulCharge = async (
 
     await applyWalletCredit(tx, {
       walletId: wallet.id,
-      amount: data.amount,
+      amount: charge.amountKobo,
       source: 'REFUND',
       description: settled
         ? `Refund of a second payment for booking #${current.bookingId.slice(-8)}`
@@ -723,7 +749,19 @@ export const verifyPayment = async (transactionRef: string, requester?: Requeste
     });
   }
 
-  const outcome = await applySuccessfulCharge(payment, transactionRef, data);
+  const outcome = await applySuccessfulCharge(payment, transactionRef, paystackCharge(data));
+  return reportChargeOutcome(payment, outcome, data.amount);
+};
+
+/**
+ * Tell the customer and provider what a successful charge did, and describe
+ * it for whoever asked
+ */
+export const reportChargeOutcome = async (
+  payment: { id: string; bookingId: string; booking: { userId: string; service: { name: string } } },
+  outcome: ChargeOutcome,
+  amountKobo: number
+) => {
   const serviceName = payment.booking.service.name;
   const metadata = { bookingId: payment.bookingId, paymentId: payment.id };
 
@@ -740,8 +778,8 @@ export const verifyPayment = async (transactionRef: string, requester?: Requeste
         NotificationType.REFUND_PROCESSED,
         'Payment added to your wallet',
         duplicate
-          ? `Your booking for ${serviceName} was already paid, so your extra payment of ${formatNaira(data.amount)} has been added to your Easykonnet wallet.`
-          : `Your booking for ${serviceName} could no longer be paid for when your payment arrived, so ${formatNaira(data.amount)} has been added to your Easykonnet wallet.`,
+          ? `Your booking for ${serviceName} was already paid, so your extra payment of ${formatNaira(amountKobo)} has been added to your Easykonnet wallet.`
+          : `Your booking for ${serviceName} could no longer be paid for when your payment arrived, so ${formatNaira(amountKobo)} has been added to your Easykonnet wallet.`,
         metadata
       );
     }
@@ -750,8 +788,8 @@ export const verifyPayment = async (transactionRef: string, requester?: Requeste
       payment: formatPaymentResponse(await getPaymentWithDetails(payment.id)),
       verified: duplicate,
       message: duplicate
-        ? `This booking was already paid. Your extra payment of ${formatNaira(data.amount)} has been added to your wallet.`
-        : `This booking can no longer be paid for. Your payment of ${formatNaira(data.amount)} has been added to your wallet.`,
+        ? `This booking was already paid. Your extra payment of ${formatNaira(amountKobo)} has been added to your wallet.`
+        : `This booking can no longer be paid for. Your payment of ${formatNaira(amountKobo)} has been added to your wallet.`,
     };
   }
 

@@ -201,6 +201,8 @@ import {
   updatePushPreference,
 } from '@/services/push.service';
 
+import { startTransferPayment, checkTransferPayment } from '@/services/transfer-payment.service';
+
 import {
   initializePayment,
   verifyPayment,
@@ -2420,6 +2422,30 @@ export const resolvers = {
     ) => {
       const user = requireAuth(context);
       return verifyPayment(args.transactionRef, { userId: user.userId, role: user.role });
+    },
+
+    /**
+     * Get a one-time 9PSB account to pay a booking by bank transfer
+     */
+    startTransferPayment: async (
+      _: unknown,
+      args: { bookingId: string },
+      context: GraphQLContext
+    ) => {
+      const user = requireAuth(context);
+      return startTransferPayment(user.userId, args.bookingId);
+    },
+
+    /**
+     * Check with 9PSB whether a bank transfer has arrived
+     */
+    checkTransferPayment: async (
+      _: unknown,
+      args: { reference: string },
+      context: GraphQLContext
+    ) => {
+      const user = requireAuth(context);
+      return checkTransferPayment({ userId: user.userId, role: user.role }, args.reference);
     },
 
     /**

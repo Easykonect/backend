@@ -27,7 +27,7 @@ Everything the mobile app and the admin dashboard need to work with the Easykonn
   - [Providers, services and categories](#providers-services-and-categories): [`becomeProvider`](#becomeprovider), [`updateProviderProfile`](#updateproviderprofile), [`myProviderProfile`](#myproviderprofile), [`myVerificationStatus`](#myverificationstatus), [`submitProviderForVerification`](#submitproviderforverification), [`categories`](#categories), [`category`](#category), [`createService`](#createservice), [`updateService`](#updateservice), [`submitServiceForApproval`](#submitserviceforapproval), [`deleteService`](#deleteservice), [`myServices`](#myservices), [`services`](#services), [`service`](#service), [`pendingProviders`](#pendingproviders), [`approveProvider`](#approveprovider), [`rejectProvider`](#rejectprovider), [`pendingServices`](#pendingservices), [`approveService`](#approveservice), [`rejectService`](#rejectservice), [`suspendService`](#suspendservice), [`createCategory`](#createcategory), [`updateCategory`](#updatecategory), [`deleteCategory`](#deletecategory)
   - [Uploads, discovery, favourites and likes](#uploads-discovery-favourites-and-likes): [`getProfileUploadParams`](#getprofileuploadparams), [`getServiceUploadParams`](#getserviceuploadparams), [`getDocumentUploadParams`](#getdocumentuploadparams), [`getEvidenceUploadParams`](#getevidenceuploadparams), [`uploadProfilePhoto`](#uploadprofilephoto), [`removeProfilePhoto`](#removeprofilephoto), [`uploadProviderImages`](#uploadproviderimages), [`removeProviderImage`](#removeproviderimage), [`uploadServiceImages`](#uploadserviceimages), [`removeServiceImage`](#removeserviceimage), [`uploadProviderDocuments`](#uploadproviderdocuments), [`addProviderDocuments`](#addproviderdocuments), [`removeProviderDocument`](#removeproviderdocument), [`uploadStats`](#uploadstats), [`providers`](#providers), [`providerProfile`](#providerprofile), [`nearbyProviders`](#nearbyproviders), [`nearbyServices`](#nearbyservices), [`addFavourite`](#addfavourite), [`removeFavourite`](#removefavourite), [`toggleFavourite`](#togglefavourite), [`isFavourited`](#isfavourited), [`myFavourites`](#myfavourites), [`favourite`](#favourite), [`serviceFavouriteCount`](#servicefavouritecount), [`likeProvider`](#likeprovider), [`unlikeProvider`](#unlikeprovider), [`toggleProviderLike`](#toggleproviderlike), [`isProviderLiked`](#isproviderliked), [`myLikedProviders`](#mylikedproviders), [`providerLikeCount`](#providerlikecount)
   - [Bookings and reviews](#bookings-and-reviews): [`createBooking`](#createbooking), [`updateBooking`](#updatebooking), [`acceptBooking`](#acceptbooking), [`rejectBooking`](#rejectbooking), [`startService`](#startservice), [`completeService`](#completeservice), [`confirmServiceDelivery`](#confirmservicedelivery), [`cancelBooking`](#cancelbooking), [`adminCancelBooking`](#admincancelbooking), [`booking`](#booking), [`myBookings`](#mybookings), [`providerBookings`](#providerbookings), [`myBookingStats`](#mybookingstats), [`providerBookingStats`](#providerbookingstats), [`allBookings`](#allbookings), [`canReviewBooking`](#canreviewbooking), [`createReview`](#createreview), [`updateReview`](#updatereview), [`respondToReview`](#respondtoreview), [`review`](#review), [`providerReviews`](#providerreviews), [`serviceReviews`](#servicereviews), [`myReviews`](#myreviews), [`providerRating`](#providerrating), [`deleteReview`](#deletereview)
-  - [Payments, wallet and commission](#payments-wallet-and-commission): [`initializePayment`](#initializepayment), [`verifyPayment`](#verifypayment), [`payWithWallet`](#paywithwallet), [`payment`](#payment), [`paymentByBooking`](#paymentbybooking), [`myPayments`](#mypayments), [`providerPayments`](#providerpayments), [`allPayments`](#allpayments), [`myWallet`](#mywallet), [`myWalletTransactions`](#mywallettransactions), [`myEarnings`](#myearnings), [`myEarningsReport`](#myearningsreport), [`processRefund`](#processrefund), [`paymentStats`](#paymentstats), [`adminPaymentAnalytics`](#adminpaymentanalytics), [`refundStats`](#refundstats), [`topEarningProviders`](#topearningproviders), [`platformSettings`](#platformsettings), [`updateCommissionRate`](#updatecommissionrate), [`adjustWalletBalance`](#adjustwalletbalance)
+  - [Payments, wallet and commission](#payments-wallet-and-commission): [`initializePayment`](#initializepayment), [`verifyPayment`](#verifypayment), [`startTransferPayment`](#starttransferpayment), [`checkTransferPayment`](#checktransferpayment), [`payWithWallet`](#paywithwallet), [`payment`](#payment), [`paymentByBooking`](#paymentbybooking), [`myPayments`](#mypayments), [`providerPayments`](#providerpayments), [`allPayments`](#allpayments), [`myWallet`](#mywallet), [`myWalletTransactions`](#mywallettransactions), [`myEarnings`](#myearnings), [`myEarningsReport`](#myearningsreport), [`processRefund`](#processrefund), [`paymentStats`](#paymentstats), [`adminPaymentAnalytics`](#adminpaymentanalytics), [`refundStats`](#refundstats), [`topEarningProviders`](#topearningproviders), [`platformSettings`](#platformsettings), [`updateCommissionRate`](#updatecommissionrate), [`adjustWalletBalance`](#adjustwalletbalance)
   - [Bank accounts, withdrawals and payouts](#bank-accounts-withdrawals-and-payouts): [`banks`](#banks), [`verifyBankAccount`](#verifybankaccount), [`suggestBankFromAccountNumber`](#suggestbankfromaccountnumber), [`myBankAccounts`](#mybankaccounts), [`bankAccount`](#bankaccount), [`addBankAccount`](#addbankaccount), [`setDefaultBankAccount`](#setdefaultbankaccount), [`removeBankAccount`](#removebankaccount), [`requestWithdrawal`](#requestwithdrawal), [`cancelWithdrawal`](#cancelwithdrawal), [`myWithdrawals`](#mywithdrawals), [`withdrawal`](#withdrawal), [`setPayoutSchedule`](#setpayoutschedule), [`myPayoutSchedule`](#mypayoutschedule), [`disablePayoutSchedule`](#disablepayoutschedule), [`myScheduledPayouts`](#myscheduledpayouts), [`myPendingEarnings`](#mypendingearnings), [`pendingWithdrawals`](#pendingwithdrawals), [`allWithdrawals`](#allwithdrawals), [`processWithdrawal`](#processwithdrawal), [`rejectWithdrawal`](#rejectwithdrawal), [`retryWithdrawal`](#retrywithdrawal)
   - [Messaging, notifications and push](#messaging-notifications-and-push): [`myConversations`](#myconversations), [`unreadMessageCount`](#unreadmessagecount), [`startConversation`](#startconversation), [`bookingConversation`](#bookingconversation), [`conversation`](#conversation), [`conversationMessages`](#conversationmessages), [`sendMessage`](#sendmessage), [`markMessagesAsRead`](#markmessagesasread), [`deleteMessage`](#deletemessage), [`archiveConversation`](#archiveconversation), [`unarchiveConversation`](#unarchiveconversation), [`startSupportChat`](#startsupportchat), [`myNotifications`](#mynotifications), [`notification`](#notification), [`unreadNotificationCount`](#unreadnotificationcount), [`notificationStats`](#notificationstats), [`markNotificationAsRead`](#marknotificationasread), [`markAllNotificationsAsRead`](#markallnotificationsasread), [`deleteNotification`](#deletenotification), [`deleteReadNotifications`](#deletereadnotifications), [`myPushStatus`](#mypushstatus), [`registerPushToken`](#registerpushtoken), [`unregisterPushToken`](#unregisterpushtoken), [`updatePushPreference`](#updatepushpreference), [`enablePushNotifications`](#enablepushnotifications), [`disablePushNotifications`](#disablepushnotifications), [`togglePushNotifications`](#togglepushnotifications), [`sendSystemAnnouncement`](#sendsystemannouncement), [`adminBroadcastNotification`](#adminbroadcastnotification), [`superAdminBroadcastNotification`](#superadminbroadcastnotification)
   - [Disputes, blocking, reporting and moderation](#disputes-blocking-reporting-and-moderation): [`createDispute`](#createdispute), [`addDisputeEvidence`](#adddisputeevidence), [`dispute`](#dispute), [`bookingDispute`](#bookingdispute), [`myDisputes`](#mydisputes), [`allDisputes`](#alldisputes), [`openDisputesCount`](#opendisputescount), [`disputeStats`](#disputestats), [`takeDisputeUnderReview`](#takedisputeunderreview), [`resolveDispute`](#resolvedispute), [`closeDispute`](#closedispute), [`termsStatus`](#termsstatus), [`acceptTerms`](#acceptterms), [`blockUser`](#blockuser), [`unblockUser`](#unblockuser), [`myBlockedUsers`](#myblockedusers), [`createReport`](#createreport), [`myReports`](#myreports), [`reports`](#reports), [`report`](#report), [`reportedConversationMessages`](#reportedconversationmessages), [`resolveReport`](#resolvereport)
@@ -1630,6 +1630,10 @@ Paystack's servers call this route to report charges, transfers and refunds. **T
 This route doesn't accept socket connections. The Socket.IO server runs on the same host at Socket.IO's default path, `/socket.io/`, when the backend is started with its custom server (as on Render). Connect with `socket.io-client` to the base URL (`https://backend-ehtm.onrender.com`) and pass the access token as `auth: { token }` or an `Authorization: Bearer` header. The realtime events chapter covers the events.
 
 # Part 2: Realtime and guides
+
+### 9PSB payment notifications: /api/webhooks/9psb
+
+For 9PSB only; the app never calls it. 9PSB posts here when money arrives in a one-time account from `startTransferPayment`, signing in with Basic auth. The payment is confirmed with 9PSB before it's applied, and the server also checks open accounts every 10 minutes, so a payment is applied even if a notification never arrives.
 
 ## Realtime (Socket.IO)
 
@@ -12808,6 +12812,114 @@ Side effects:
 - `verified: false` doesn't always mean the customer lost money: check `message`. In the "can no longer be paid for" case the money is already in their wallet.
 - When the Paystack webhook can't match a successful charge to its payment (`PAYMENT_NOT_FOUND` or `AMOUNT_MISMATCH`), every active admin gets a `SYSTEM_ANNOUNCEMENT` notification titled "Paystack payment could not be applied", naming the reference.
 
+### `startTransferPayment`
+
+**Mutation** · **Who can call it:** Signed-in customer who made the booking · **Strict rate limit:** none
+
+Gives the customer a one-time 9PSB bank account to pay the booking into by bank transfer. The account accepts exactly the booking amount until `expiresAt` (2 hours by default). Show the account number, bank name, account name, amount and a countdown.
+
+Bank transfer payment is off until the switch from Paystack (`TRANSFER_PAYMENT_DISABLED` until then). The booking must be payable, as for `initializePayment`: yours, `ACCEPTED` and not paid.
+
+**Arguments**
+
+| Argument | Type | Required | Rules and notes |
+|---|---|---|---|
+| `bookingId` | `ID!` | Yes | The booking to pay for |
+
+**Example**
+
+```graphql
+mutation StartTransferPayment($bookingId: ID!) {
+  startTransferPayment(bookingId: $bookingId) {
+    reference
+    accountNumber
+    accountName
+    bankName
+    amount
+    expiresAt
+    status
+    payment {
+      id
+      status
+    }
+  }
+}
+```
+
+**Success**
+
+```json
+{
+  "data": {
+    "startTransferPayment": {
+      "reference": "EKTMIH3K2Q1A2B3C4D",
+      "accountNumber": "5036610010",
+      "accountName": "Easykonnet Booking 1A2B3C4D",
+      "bankName": "9PSB (9 Payment Service Bank)",
+      "amount": 15000,
+      "expiresAt": "2026-11-27T12:00:00.000Z",
+      "status": "OPEN",
+      "payment": { "id": "64f1c2a9e4b0a1b2c3d4e601", "status": "PENDING" }
+    }
+  }
+}
+```
+
+- Calling it again returns the same account while it has 15 minutes or more left; after that a new account is issued and the old one stops being shown.
+- When the customer's bank looks the account up, 9PSB shows its own prefix before `accountName` (for example `EASYKONNECT/Easykonnet Booking 1A2B3C4D`).
+- The amount must be exact. 9PSB refuses a transfer for any other amount.
+- Payment usually arrives within minutes. The booking's `payment.status` becomes `COMPLETED` and the usual "Payment Successful" / "Payment Secured" notifications are sent, exactly as for a Paystack payment (see `verifyPayment`). `paymentMethod` is `bank_transfer`.
+- A second transfer into an account that already paid the booking, or a transfer for a booking that can no longer be paid, is credited to the customer's wallet, as for Paystack.
+
+**Errors**
+
+| Code | Message | When |
+|---|---|---|
+| `TRANSFER_PAYMENT_DISABLED` | Bank transfer payment is not available yet. | Bank transfer payment is switched off on the server |
+| `TRANSFER_PAYMENT_UNAVAILABLE` | Bank transfer payment is unavailable right now. Please try again shortly. | 9PSB couldn't issue the account. Nothing was saved; try again. |
+| `BOOKING_NOT_FOUND`, `UNAUTHORIZED`, `INVALID_BOOKING_STATUS`, `PAYMENT_ALREADY_COMPLETED`, `ACCOUNT_RESTRICTED` | As for `initializePayment` | The booking can't be paid now |
+
+### `checkTransferPayment`
+
+**Mutation** · **Who can call it:** The booking's customer (ADMIN and SUPER_ADMIN can check any) · **Strict rate limit:** 10 per 10 minutes per user
+
+Checks with 9PSB now whether the transfer has arrived and applies it if so. Use it for an "I've paid" button; payments are also picked up automatically without it.
+
+**Arguments**
+
+| Argument | Type | Required | Rules and notes |
+|---|---|---|---|
+| `reference` | `String!` | Yes | The `reference` from `startTransferPayment` |
+
+**Example**
+
+```graphql
+mutation CheckTransferPayment($reference: String!) {
+  checkTransferPayment(reference: $reference) {
+    paid
+    message
+    status
+    payment {
+      id
+      status
+    }
+  }
+}
+```
+
+| What happened | `paid` | `message` |
+|---|---|---|
+| A transfer into this account has been received | `true` | `Payment received` |
+| Nothing has arrived yet | `false` | `We haven’t received this transfer yet. Bank transfers usually arrive within a few minutes.` |
+
+**Errors**
+
+| Code | Message | When |
+|---|---|---|
+| `PAYMENT_NOT_FOUND` | Payment not found for this reference | No account was issued with this reference, or it isn't your booking |
+| `RATE_LIMIT_EXCEEDED` | Please wait a few minutes before checking again. | More than 10 checks in 10 minutes |
+| `TRANSFER_PAYMENT_UNAVAILABLE` | Bank transfer payment is unavailable right now. Please try again shortly. | 9PSB couldn't be reached. Try again. |
+
 ### `payWithWallet`
 
 **Mutation** · **Who can call it:** Signed-in user, must be the booking's customer · **Strict rate limit:** none
@@ -23574,10 +23686,10 @@ Every error code the operations in Part 3 can return, and which operations retur
 | `OTP_EXPIRED` | [`adminConfirmEmailChange`](#adminconfirmemailchange), [`adminResetPassword`](#adminresetpassword), [`confirmEmailChange`](#confirmemailchange), [`verifyEmail`](#verifyemail) |
 | `OTP_NOT_FOUND` | [`adminResetPassword`](#adminresetpassword), [`verifyEmail`](#verifyemail) |
 | `PAYLOAD_TOO_LARGE` | [`uploadProfilePhoto`](#uploadprofilephoto), [`uploadProviderDocuments`](#uploadproviderdocuments), [`uploadProviderImages`](#uploadproviderimages), [`uploadServiceImages`](#uploadserviceimages) |
-| `PAYMENT_ALREADY_COMPLETED` | [`initializePayment`](#initializepayment), [`payWithWallet`](#paywithwallet) |
+| `PAYMENT_ALREADY_COMPLETED` | [`initializePayment`](#initializepayment), [`payWithWallet`](#paywithwallet), [`startTransferPayment`](#starttransferpayment) |
 | `PAYMENT_ALREADY_RELEASED` | [`adminCancelBooking`](#admincancelbooking), [`cancelBooking`](#cancelbooking), [`processRefund`](#processrefund), [`resolveDispute`](#resolvedispute) |
 | `PAYMENT_NOT_COMPLETED` | [`confirmServiceDelivery`](#confirmservicedelivery) |
-| `PAYMENT_NOT_FOUND` | [`payment`](#payment), [`processRefund`](#processrefund), [`verifyPayment`](#verifypayment) |
+| `PAYMENT_NOT_FOUND` | [`payment`](#payment), [`processRefund`](#processrefund), [`verifyPayment`](#verifypayment), [`checkTransferPayment`](#checktransferpayment) |
 | `PAYMENT_REQUIRED` | [`startService`](#startservice) |
 | `PAYSTACK_ERROR` | [`addBankAccount`](#addbankaccount), [`banks`](#banks), [`initializePayment`](#initializepayment), [`processWithdrawal`](#processwithdrawal), [`suggestBankFromAccountNumber`](#suggestbankfromaccountnumber), [`verifyBankAccount`](#verifybankaccount), [`verifyPayment`](#verifypayment) |
 | `PENDING_WITHDRAWAL_EXISTS` | [`requestWithdrawal`](#requestwithdrawal) |
@@ -23601,6 +23713,8 @@ Every error code the operations in Part 3 can return, and which operations retur
 | `TERMS_VERSION_OUTDATED` | [`acceptTerms`](#acceptterms) |
 | `TOO_MANY_ATTACHMENTS` | [`sendMessage`](#sendmessage) |
 | `TRANSFER_FAILED` | [`processWithdrawal`](#processwithdrawal) |
+| `TRANSFER_PAYMENT_DISABLED` | [`startTransferPayment`](#starttransferpayment) |
+| `TRANSFER_PAYMENT_UNAVAILABLE` | [`checkTransferPayment`](#checktransferpayment), [`startTransferPayment`](#starttransferpayment) |
 | `TRANSFER_UNCONFIRMED` | [`processWithdrawal`](#processwithdrawal) |
 | `UNAUTHENTICATED` | 201 operations, including [`acceptBooking`](#acceptbooking), [`acceptTerms`](#acceptterms), [`activateAdmin`](#activateadmin), [`activateUser`](#activateuser), [`addBankAccount`](#addbankaccount), [`addDisputeEvidence`](#adddisputeevidence), [`addFavourite`](#addfavourite), [`addProviderDocuments`](#addproviderdocuments) |
 | `UNAUTHORIZED` | 119 operations, including [`acceptBooking`](#acceptbooking), [`activateAdmin`](#activateadmin), [`activateUser`](#activateuser), [`addBankAccount`](#addbankaccount), [`addProviderDocuments`](#addproviderdocuments), [`adjustWalletBalance`](#adjustwalletbalance), [`admin`](#admin), [`adminBroadcastNotification`](#adminbroadcastnotification) |

@@ -45,8 +45,15 @@ jest.mock('@/lib/paystack', () => ({
   },
 }));
 
+jest.mock('@/lib/ninepsb', () => ({
+  ...jest.requireActual('@/lib/ninepsb'),
+  isNinePsbConfigured: jest.fn(),
+  ninePsb: { listBanks: jest.fn() },
+}));
+
 import prisma from '@/lib/prisma';
 import { paystack, PaystackRequestError } from '@/lib/paystack';
+import { isNinePsbConfigured, ninePsb } from '@/lib/ninepsb';
 import {
   addProviderBankAccount,
   deleteBankAccount,
@@ -116,6 +123,9 @@ beforeEach(() => {
   (paystack.createTransferRecipient as jest.Mock)
     .mockReset()
     .mockResolvedValue({ status: true, data: { recipient_code: 'RCP_1' } });
+
+  (isNinePsbConfigured as jest.Mock).mockReset().mockReturnValue(false);
+  (ninePsb.listBanks as jest.Mock).mockReset();
 
   (prisma.providerBankAccount.findFirst as jest.Mock).mockReset().mockResolvedValue(null);
   (prisma.providerBankAccount.count as jest.Mock).mockReset().mockResolvedValue(0);
@@ -272,6 +282,7 @@ describe('addProviderBankAccount', () => {
         isDefault: true,
         isVerified: true,
         recipientCode: 'RCP_1',
+        nipBankCode: null,
       },
     });
     expect(account).toMatchObject({ id: ACCOUNT_ID, isDefault: true, isVerified: true });
@@ -282,6 +293,34 @@ describe('addProviderBankAccount', () => {
     }
     await expect(verifyBankAccount(userId, accounts[5], '058')).rejects.toMatchObject({
       extensions: { code: 'RATE_LIMIT_EXCEEDED' },
+    });
+  });
+
+  it('saves 9PSB’s code for the bank when 9PSB is set up', async () => {
+    (isNinePsbConfigured as jest.Mock).mockReturnValue(true);
+    (ninePsb.listBanks as jest.Mock).mockResolvedValue({
+      code: '00',
+      BankList: [
+        { BankCode: '058', BankName: 'GTBank Plc', BankLongCode: '000013' },
+        { BankCode: '090267', BankName: 'Kuda Microfinance bank', BankLongCode: '090267' },
+      ],
+    });
+
+    await addProviderBankAccount(PROVIDER_ID, { bankCode: '50211', accountNumber: '0123456785' }, newUser());
+
+    expect(prisma.providerBankAccount.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ bankCode: '50211', nipBankCode: '090267' }),
+    });
+  });
+
+  it('still saves the account when 9PSB’s bank list can’t be fetched', async () => {
+    (isNinePsbConfigured as jest.Mock).mockReturnValue(true);
+    (ninePsb.listBanks as jest.Mock).mockRejectedValue(new Error('timeout'));
+
+    await addProviderBankAccount(PROVIDER_ID, { bankCode: '058', accountNumber: '0123456785' }, newUser());
+
+    expect(prisma.providerBankAccount.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ bankCode: '058', nipBankCode: null }),
     });
   });
 

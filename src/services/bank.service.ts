@@ -21,6 +21,8 @@ import {
   type PaystackResolveAccountResponse,
 } from '@/lib/paystack';
 import RedisClient, { rateLimit } from '@/lib/redis';
+import { ninePsb, isNinePsbConfigured, NINEPSB_SUCCESS, type NinePsbBank } from '@/lib/ninepsb';
+import { findNipBankCode } from '@/lib/nip-banks';
 
 // ==========================================
 // Types
@@ -103,6 +105,8 @@ const NUBAN_BANKS: Record<string, string[]> = {
   '302': ['302'], // TAJ Bank
   '303': ['303'], // Lotus Bank
 };
+
+const NIP_BANK_LIST_CACHE_KEY = 'nip_banks';
 
 // ==========================================
 // Helper Functions
@@ -261,6 +265,47 @@ export const suggestBankFromAccountNumber = async (accountNumber: string) => {
         ? `Possible bank(s): ${possibleBanks.map((bank) => bank.name).join(', ')}`
         : 'Bank could not be determined from account number',
   };
+};
+
+// ==========================================
+// 9PSB Bank Codes
+// ==========================================
+
+/**
+ * Every bank 9PSB can send to (cached for a day)
+ */
+export const listNipBanks = async (): Promise<NinePsbBank[]> => {
+  const cached = await readCache(NIP_BANK_LIST_CACHE_KEY);
+  if (cached) {
+    try {
+      return JSON.parse(cached) as NinePsbBank[];
+    } catch {
+      // Fetch a fresh list instead
+    }
+  }
+
+  const response = await ninePsb.listBanks();
+  if (response.code !== NINEPSB_SUCCESS || !response.BankList?.length) {
+    throw new Error(`9PSB bank list unavailable: ${response.code} ${response.message}`);
+  }
+
+  await writeCache(NIP_BANK_LIST_CACHE_KEY, BANK_LIST_CACHE_TTL, JSON.stringify(response.BankList));
+  return response.BankList;
+};
+
+/**
+ * findNipBankCode with 9PSB's current list, or null when 9PSB isn't set up
+ * or its list can't be fetched. Never blocks saving a bank account.
+ */
+const lookupNipBankCode = async (bank: { code: string; name: string }): Promise<string | null> => {
+  if (!isNinePsbConfigured()) return null;
+
+  try {
+    return findNipBankCode(bank, await listNipBanks());
+  } catch (error) {
+    console.error('Could not look up the 9PSB bank code:', error);
+    return null;
+  }
 };
 
 // ==========================================
@@ -456,6 +501,8 @@ export const addProviderBankAccount = async (
     // Continue without recipient code - can be created later
   }
 
+  const nipBankCode = await lookupNipBankCode(bank);
+
   // Create bank account record
   let bankAccount;
   try {
@@ -469,6 +516,7 @@ export const addProviderBankAccount = async (
         isDefault,
         isVerified: true,
         recipientCode,
+        nipBankCode,
       },
     });
   } catch (error) {

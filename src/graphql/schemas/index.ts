@@ -1627,6 +1627,40 @@ export const typeDefs = gql`
     reference: String!
   }
 
+  # Where a one-time 9PSB account stands: OPEN accepts payment until expiresAt
+  enum TransferCheckoutStatus {
+    OPEN
+    PAID
+    EXPIRED
+  }
+
+  # A one-time bank account to pay a booking into by transfer (9PSB). It
+  # accepts exactly the amount until expiresAt.
+  type TransferPaymentDetails {
+    payment: Payment!
+    reference: String!
+    accountNumber: String!
+    accountName: String!
+    bankName: String!
+    amount: Float!
+    expiresAt: String!
+    status: TransferCheckoutStatus!
+  }
+
+  # Result of checking whether a bank transfer has arrived
+  type TransferPaymentCheck {
+    payment: Payment!
+    reference: String!
+    accountNumber: String!
+    accountName: String!
+    bankName: String!
+    amount: Float!
+    expiresAt: String!
+    status: TransferCheckoutStatus!
+    paid: Boolean!
+    message: String!
+  }
+
   # Payment verification response
   type PaymentVerificationResponse {
     payment: Payment!
@@ -2880,6 +2914,14 @@ export const typeDefs = gql`
 
     # Verify payment status (User)
     verifyPayment(transactionRef: String!): PaymentVerificationResponse!
+
+    # Get a one-time bank account to pay a booking by transfer (User). Asking
+    # again returns the same account while it has 15 minutes or more left.
+    startTransferPayment(bookingId: ID!): TransferPaymentDetails!
+
+    # Check now whether a bank transfer has arrived (User), e.g. after the
+    # customer taps "I've paid". Up to 10 checks per 10 minutes.
+    checkTransferPayment(reference: String!): TransferPaymentCheck!
 
     # Refund all or part of a payment to the customer's wallet (Super Admin)
     processRefund(input: RefundInput!): RefundResponse!
