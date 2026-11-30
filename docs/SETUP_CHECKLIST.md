@@ -49,8 +49,11 @@ NINEPSB_PUBLIC_KEY     → 9PSB           → the "publickey" 9PSB issued (Virtu
 NINEPSB_PRIVATE_KEY    → 9PSB           → the "privatekey" 9PSB issued
 NINEPSB_NOTIFICATION_USERNAME → Choose one → give it to 9PSB with https://api.easykonnet.com/api/webhooks/9psb
 NINEPSB_NOTIFICATION_PASSWORD → Generate:  node -e "console.log(require('crypto').randomBytes(24).toString('hex'))" → give it to 9PSB too
-NINEPSB_TRANSFER_PAYMENTS_ENABLED → true lets customers pay by bank transfer; leave unset until the switch from Paystack
+NINEPSB_TRANSFER_PAYMENTS_ENABLED → true lets customers pay by bank transfer while Paystack is still on (for testing); PAYMENT_PROVIDER=9psb turns it on anyway
 NINEPSB_ACCOUNT_EXPIRY_HOURS → How long a one-time account accepts payment, 1-24 → default 2
+NINEPSB_SETTLEMENT_ACCOUNT_NUMBER → 9PSB → Easykonnet's own 9PSB account number; provider withdrawals are sent from it
+NINEPSB_SETTLEMENT_ACCOUNT_NAME → The sender name on withdrawals → default Easykonnet
+PAYMENT_PROVIDER       → paystack (default) or 9psb → 9psb switches Paystack checkout off, turns bank transfer payment on, and sends withdrawals, bank lists and account-name checks through 9PSB
 CLOUDINARY_CLOUD_NAME  → Cloudinary     → Dashboard
 CLOUDINARY_API_KEY     → Cloudinary     → Dashboard
 CLOUDINARY_API_SECRET  → Cloudinary     → Dashboard

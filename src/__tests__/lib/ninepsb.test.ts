@@ -11,12 +11,15 @@ jest.mock('@/config', () => ({
         publicKey: 'PUBLIC',
         privateKey: 'PRIVATE',
         notificationPassword: 'notify-secret',
+        settlementAccountNumber: '1100076684',
+        settlementAccountName: 'Easykonnet Ltd',
       },
     },
   },
 }));
 
 import crypto from 'crypto';
+import { config } from '@/config';
 import {
   confirmPayment,
   createDynamicAccount,
@@ -24,6 +27,11 @@ import {
   listBanks,
   NinePsbRequestError,
   resetNinePsbTokens,
+  transferFunds,
+  transferHash,
+  transferOutcome,
+  transferStatus,
+  transferStatusOutcome,
   type PaymentNotification,
 } from '@/lib/ninepsb';
 
@@ -233,5 +241,131 @@ describe('notification hash', () => {
     ['no hash', () => notification()],
   ])('rejects %s', (_label, build) => {
     expect(isValidNotificationHash(build())).toBe(false);
+  });
+});
+
+describe('transfers', () => {
+  const ninePsbConfig = config.payment.ninePsb as unknown as Record<string, string>;
+  const original = { ...ninePsbConfig };
+
+  afterEach(() => {
+    Object.assign(ninePsbConfig, original);
+  });
+
+  it('reproduces the transfer hash in 9PSB’s documentation', () => {
+    ninePsbConfig.privateKey = 'tBCgpPr6VknT7EoBhSGpsIyWuGf';
+    ninePsbConfig.settlementAccountNumber = '1100076684';
+
+    expect(
+      transferHash({
+        accountNumber: '1003245246',
+        bankCode: '00015',
+        amount: 350.75,
+        reference: 'VT2306240143221672345643217',
+      })
+    ).toBe(
+      'BFC5C4A2F8F60585F04E3113B95EDA3319F1D89ED27E85B335EC1942DB76B595230879733820DABD222456D56A9A07F63B69053FA9C45189C70B81CDEC1BBFCC'
+    );
+  });
+
+  it('posts the transfer with the sending account, a two-decimal amount, the hash and the token', async () => {
+    signedIn('transfer-token');
+    respond({ code: '00', transaction: { linkingreference: 'LNK1' } });
+
+    const input = {
+      reference: 'EKW123',
+      amount: 4950,
+      accountNumber: '0123456789',
+      bankCode: '000013',
+      accountName: 'ADA OBI',
+      description: 'Easykonnet withdrawal',
+    };
+    const answer = await transferFunds(input);
+
+    expect(answer.transaction?.linkingreference).toBe('LNK1');
+    expect(urls()[1]).toBe('https://baastest.9psb.com.ng/ipaymw-api/v1/merchant/account/transfer');
+    expect(authOf(1)).toBe('Bearer transfer-token');
+    expect(bodyOf(1)).toEqual({
+      transaction: { reference: 'EKW123' },
+      order: { amount: 4950, description: 'Easykonnet withdrawal', currency: 'NGN', country: 'NGA' },
+      customer: {
+        account: {
+          number: '0123456789',
+          bank: '000013',
+          name: 'ADA OBI',
+          senderaccountnumber: '1100076684',
+          sendername: 'Easykonnet Ltd',
+        },
+      },
+      hash: transferHash(input),
+    });
+    expect(typeof bodyOf(1).order.amount).toBe('number');
+  });
+
+  it('rounds the amount to two decimals', async () => {
+    signedIn();
+    respond({ code: '00' });
+
+    await transferFunds({
+      reference: 'EKW1',
+      amount: 10.005 + 0.1,
+      accountNumber: '0123456789',
+      bankCode: '000013',
+      accountName: 'ADA OBI',
+      description: 'x',
+    });
+
+    expect(bodyOf(1).order.amount).toBe(10.11);
+  });
+
+  it('refuses a reference longer than 30 characters before any request', () => {
+    expect(() =>
+      transferFunds({
+        reference: 'E'.repeat(31),
+        amount: 100,
+        accountNumber: '0123456789',
+        bankCode: '000013',
+        accountName: 'ADA OBI',
+        description: 'x',
+      })
+    ).toThrow(/30 characters/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('checks a transfer by its encoded reference', async () => {
+    signedIn();
+    respond({ code: '00' });
+
+    await transferStatus('EKW 1/2');
+
+    expect(urls()[1]).toBe(
+      'https://baastest.9psb.com.ng/ipaymw-api/v1/merchant/account/transfer/status?reference=EKW%201%2F2'
+    );
+  });
+
+  it.each([
+    ['00', 'sent'],
+    ['07', 'refused'],
+    ['51', 'refused'],
+    ['74', 'refused'],
+    ['72', 'refused'],
+    ['09', 'unknown'],
+    ['94', 'unknown'],
+    ['97', 'unknown'],
+    ['99', 'unknown'],
+    [undefined, 'unknown'],
+  ])('reads transfer code %s as %s', (code, outcome) => {
+    expect(transferOutcome(code)).toBe(outcome);
+  });
+
+  it.each([
+    ['15', 'missing'],
+    ['25', 'missing'],
+    ['00', 'sent'],
+    ['07', 'refused'],
+    ['09', 'unknown'],
+    [undefined, 'unknown'],
+  ])('reads status code %s as %s', (code, outcome) => {
+    expect(transferStatusOutcome(code)).toBe(outcome);
   });
 });

@@ -14,6 +14,7 @@ import { Prisma } from '@prisma/client';
 jest.mock('@/config', () => ({
   config: {
     payment: {
+      provider: 'paystack',
       ninePsb: {
         baseUrl: 'https://baastest.9psb.com.ng',
         publicKey: 'PUBLIC',
@@ -102,6 +103,7 @@ const createAccount = ninePsb.createDynamicAccount as jest.Mock;
 const confirm = ninePsb.confirmPayment as jest.Mock;
 const apply = applySuccessfulCharge as jest.Mock;
 const ninePsbConfig = config.payment.ninePsb as { transferPaymentsEnabled: boolean };
+const paymentConfig = config.payment as unknown as { provider: string };
 
 const BOOKING_ID = '66e2b4c1f0a9d83b5c7e1a2f';
 const PAYMENT_ID = '66e2b4c1f0a9d83b5c7e1a30';
@@ -174,6 +176,18 @@ describe('startTransferPayment', () => {
       extensions: { code: 'TRANSFER_PAYMENT_DISABLED' },
     });
     expect(getPayableBooking).not.toHaveBeenCalled();
+  });
+
+  it('is allowed in 9PSB mode even with bank transfer payments switched off', async () => {
+    ninePsbConfig.transferPaymentsEnabled = false;
+    paymentConfig.provider = '9psb';
+    db.transferCheckout.findFirst.mockResolvedValue(checkout());
+
+    await expect(startTransferPayment('customer-1', BOOKING_ID)).resolves.toMatchObject({
+      reference: 'EKTOLD',
+      status: 'OPEN',
+    });
+    expect(getPayableBooking).toHaveBeenCalled();
   });
 
   it('returns the open account again instead of issuing another', async () => {

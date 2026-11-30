@@ -144,6 +144,10 @@ export const config = {
 
   // Payment Settings
   payment: {
+    // Who takes customer payments, checks bank accounts and pays providers:
+    // 'paystack' (default) or '9psb'. With '9psb', Paystack checkout is off,
+    // customers pay by bank transfer, and withdrawals go through 9PSB.
+    provider: (process.env.PAYMENT_PROVIDER === '9psb' ? '9psb' : 'paystack') as 'paystack' | '9psb',
     paystack: {
       secretKey: process.env.PAYSTACK_SECRET_KEY || '',
       publicKey: process.env.PAYSTACK_PUBLIC_KEY || '',
@@ -161,6 +165,9 @@ export const config = {
       // Lets customers pay by bank transfer into a one-time account. Off until the
       // switch from Paystack; notifications are still processed while off.
       transferPaymentsEnabled: process.env.NINEPSB_TRANSFER_PAYMENTS_ENABLED === 'true',
+      // Easykonnet's 9PSB account that provider withdrawals are sent from
+      settlementAccountNumber: process.env.NINEPSB_SETTLEMENT_ACCOUNT_NUMBER || '',
+      settlementAccountName: process.env.NINEPSB_SETTLEMENT_ACCOUNT_NAME || 'Easykonnet',
       // How long a one-time account accepts payment (9PSB allows 1-24)
       accountExpiryHours: Math.min(
         24,

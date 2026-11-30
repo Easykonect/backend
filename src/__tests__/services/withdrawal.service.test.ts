@@ -89,6 +89,7 @@ const makeWithdrawal = (overrides: Partial<Withdrawal> = {}): Withdrawal => ({
   accountNumber: '0123456789',
   accountName: 'ADA OBI',
   transferCode: null,
+  transferProvider: null,
   transferReference: 'wdr_req_3f9c2d7a1b8e4f6a9c0d2e5b7a1c3d4e',
   requestedAt: new Date(),
   processedAt: null,

@@ -16,6 +16,10 @@
  * - If starting a transfer errors, the money is only returned once Paystack
  *   confirms no transfer was made. Otherwise the withdrawal stays PROCESSING
  *   and a background job checks it with Paystack.
+ * - With PAYMENT_PROVIDER=9psb the transfer goes from Easykonnet's 9PSB
+ *   account instead. 9PSB answers at once and sends no webhook: money is
+ *   returned only when 9PSB refused the transfer, and an unclear answer is
+ *   settled by the background job with 9PSB's status check.
  *
  * Security:
  * - Status changes are conditional updates, so two admins (or an admin and a
@@ -28,6 +32,17 @@
 import { GraphQLError } from 'graphql';
 import prisma from '@/lib/prisma';
 import { paystack, PaystackRequestError, type PaystackTransferResponse } from '@/lib/paystack';
+import {
+  isNinePsbConfigured,
+  ninePsb,
+  NINEPSB_INSUFFICIENT_FUNDS,
+  transferOutcome,
+  transferStatusOutcome,
+  type TransferRecord,
+} from '@/lib/ninepsb';
+import { config } from '@/config';
+import { paymentProvider, type PaymentProvider } from '@/lib/payment-provider';
+import { nipBankCodeForAccount } from './bank.service';
 import { AdminAction, type Withdrawal, type WithdrawalStatus } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 import { withTransaction } from '@/lib/transaction';
@@ -135,6 +150,9 @@ export const MIN_WITHDRAWAL_NAIRA = 1000; // Minimum ₦1,000 withdrawal, well a
 // A transfer still processing after this long is checked with Paystack
 const RECONCILE_AFTER_MINUTES = 30;
 
+// 9PSB answers straight away, so an unclear answer is checked sooner
+const NINEPSB_RECONCILE_AFTER_MINUTES = 10;
+
 const LockReason = {
   PENDING: 'Pending withdrawal',
   PROCESSING: 'Processing withdrawal',
@@ -158,6 +176,13 @@ const ATTEMPT_REFERENCE = /^wdr_[0-9a-f]{24}_\d+$/;
  */
 const transferReferenceFor = (withdrawalId: string, attempt: number) =>
   `wdr_${withdrawalId}_${attempt}`.toLowerCase();
+
+/**
+ * The reference an attempt is sent to 9PSB under: letters and digits only,
+ * 28 characters (9PSB allows 30)
+ */
+export const ninePsbReferenceFor = (withdrawalId: string, attempt: number) =>
+  `EKW${withdrawalId}${attempt}`.toUpperCase();
 
 /**
  * Placeholder until the first attempt. The field is unique, so it can't be
@@ -1074,9 +1099,181 @@ const applyTransferState = async (withdrawalId: string, reference: string, trans
   }
 };
 
+// ==========================================
+// 9PSB transfers
+// ==========================================
+
+/**
+ * Check 9PSB can pay this withdrawal, and find 9PSB's code for its bank.
+ * Nothing has been debited yet, so a problem here changes nothing.
+ */
+const ninePsbBankCode = async (withdrawal: Withdrawal): Promise<string> => {
+  if (!isNinePsbConfigured() || !config.payment.ninePsb.settlementAccountNumber) {
+    throw new GraphQLError(
+      'Withdrawals through 9PSB aren’t set up: the 9PSB keys or NINEPSB_SETTLEMENT_ACCOUNT_NUMBER are missing.',
+      { extensions: { code: 'PAYOUT_NOT_CONFIGURED' } }
+    );
+  }
+
+  let bankCode: string | null;
+  try {
+    bankCode = await nipBankCodeForAccount(withdrawal);
+  } catch (error) {
+    captureException(error, { tags: { area: 'withdrawals' }, extra: { withdrawalId: withdrawal.id } });
+    throw new GraphQLError('9PSB’s bank list is unavailable right now. Please try again shortly.', {
+      extensions: { code: 'PAYOUT_UNAVAILABLE' },
+    });
+  }
+
+  if (!bankCode) {
+    throw new GraphQLError(
+      `9PSB can’t tell which bank "${withdrawal.bankName}" is, so it can’t send this withdrawal. Reject it and ask the provider to add the bank account again, then request a new withdrawal.`,
+      { extensions: { code: 'BANK_NOT_SUPPORTED' } }
+    );
+  }
+
+  return bankCode;
+};
+
+/**
+ * 9PSB didn't say clearly whether the money was sent. The withdrawal stays
+ * PROCESSING and the background job settles it with 9PSB's status check.
+ */
+const ninePsbTransferUnconfirmed = async (withdrawal: Withdrawal, reference: string, reason: string, error?: unknown) => {
+  await prisma.withdrawal.updateMany({
+    where: { id: withdrawal.id, status: 'PROCESSING', transferReference: reference },
+    data: { failureReason: `Transfer status unknown: ${reason}` },
+  });
+  captureException(error ?? new Error(reason), {
+    tags: { area: 'withdrawals' },
+    extra: { withdrawalId: withdrawal.id, reference, provider: '9psb' },
+  });
+
+  throw new GraphQLError(
+    '9PSB didn’t confirm whether the transfer was made. It will be checked again automatically, so don’t retry it.',
+    { extensions: { code: 'TRANSFER_UNCONFIRMED' } }
+  );
+};
+
+/**
+ * Send a claimed and debited withdrawal from Easykonnet's 9PSB account
+ */
+const sendWithNinePsb = async (withdrawal: Withdrawal, attempt: number, reference: string, bankCode: string) => {
+  let response: TransferRecord;
+  try {
+    response = await ninePsb.transferFunds({
+      reference: ninePsbReferenceFor(withdrawal.id, attempt),
+      amount: koboToNaira(withdrawal.netAmount),
+      accountNumber: withdrawal.accountNumber,
+      bankCode,
+      accountName: withdrawal.accountName,
+      description: 'Easykonnet withdrawal',
+    });
+  } catch (error) {
+    // A timeout or an error page: the transfer may still have been made
+    await ninePsbTransferUnconfirmed(
+      withdrawal,
+      reference,
+      error instanceof Error ? error.message : 'No answer from 9PSB',
+      error
+    );
+    return;
+  }
+
+  const outcome = transferOutcome(response.code);
+  const detail = `${response.message || 'No message'} (code ${response.code ?? 'none'})`;
+
+  if (outcome === 'sent') {
+    try {
+      await prisma.withdrawal.updateMany({
+        where: { id: withdrawal.id, transferReference: reference },
+        data: { transferCode: response.transaction?.linkingreference || null },
+      });
+      await handleTransferSuccess({ reference });
+    } catch (error) {
+      // Reconciliation completes it with the status check
+      captureException(error, { tags: { area: 'withdrawals' }, extra: { withdrawalId: withdrawal.id, reference } });
+    }
+    return;
+  }
+
+  if (outcome === 'unknown') {
+    await ninePsbTransferUnconfirmed(withdrawal, reference, detail);
+    return;
+  }
+
+  // Refused: no money left Easykonnet's account, so it goes back to the wallet
+  const failureReason = `9PSB refused the transfer: ${detail}`;
+
+  if (response.code === NINEPSB_INSUFFICIENT_FUNDS) {
+    await alertAdmins(
+      'Easykonnet’s 9PSB account is short of funds',
+      `9PSB refused withdrawal ${withdrawal.id} of ₦${koboToNaira(withdrawal.netAmount)} because Easykonnet’s 9PSB account doesn’t hold enough. Fund the account, then retry the withdrawal.`,
+      { withdrawalId: withdrawal.id, reference }
+    );
+  }
+
+  const reversed = await reverseAttempt(withdrawal.id, reference, failureReason);
+
+  if (reversed?.final) {
+    await finishFailedWithdrawal(reversed.withdrawal, failureReason);
+  }
+
+  throw new GraphQLError(`Transfer failed: ${failureReason}. The amount is back in the provider's wallet.`, {
+    extensions: { code: 'TRANSFER_FAILED' },
+  });
+};
+
+/**
+ * Settle a 9PSB transfer that's been processing for a while with its status
+ * check. Returns whether the withdrawal was settled.
+ */
+const settleWithNinePsb = async (withdrawal: Withdrawal, reference: string): Promise<boolean> => {
+  const response = await ninePsb.transferStatus(ninePsbReferenceFor(withdrawal.id, currentAttempt(withdrawal)));
+  const outcome = transferStatusOutcome(response.code);
+  const event = { reference };
+
+  if (outcome === 'sent') {
+    // A "found" answer carries the amount; anything else is not a confirmation
+    const amount = Number(response.order?.amount);
+    if (!Number.isFinite(amount) || Math.round(amount * 100) !== withdrawal.netAmount) {
+      await alertAdmins(
+        'Withdrawal status unclear',
+        `9PSB’s status check for withdrawal ${withdrawal.id} (${reference}) answered success with amount ${response.order?.amount}, not ₦${koboToNaira(withdrawal.netAmount)}. Check it in the 9PSB dashboard.`,
+        { withdrawalId: withdrawal.id, reference }
+      );
+      return false;
+    }
+    await handleTransferSuccess(event);
+    return true;
+  }
+
+  if (outcome === 'refused') {
+    await handleTransferFailed(event, `9PSB: ${response.message} (code ${response.code})`);
+    return true;
+  }
+
+  if (outcome === 'missing') {
+    // 9PSB gave this transfer a reference of its own, so it did receive it
+    if (withdrawal.transferCode) {
+      await alertAdmins(
+        'Withdrawal status unclear',
+        `9PSB has no record of withdrawal ${withdrawal.id} (${reference}) although it accepted it as ${withdrawal.transferCode}. Check it in the 9PSB dashboard.`,
+        { withdrawalId: withdrawal.id, reference }
+      );
+      return false;
+    }
+    await handleTransferFailed(event, '9PSB has no record of this transfer');
+    return true;
+  }
+
+  // Still in progress, or an unclear answer: check again next run
+  return false;
+};
+
 /**
  * Process a withdrawal (admin)
- * Initiates Paystack transfer
+ * Starts the transfer with the current payment provider (Paystack or 9PSB)
  */
 export const processWithdrawal = async (
   withdrawalId: string,
@@ -1145,7 +1342,10 @@ export const processWithdrawal = async (
     });
   }
 
-  const recipientCode = await getRecipientCode(withdrawal);
+  // Everything that can stop the transfer is checked before the wallet is debited
+  const provider = paymentProvider();
+  const recipientCode = provider === 'paystack' ? await getRecipientCode(withdrawal) : null;
+  const nipBankCode = provider === '9psb' ? await ninePsbBankCode(withdrawal) : null;
 
   const attempt = withdrawal.retryCount;
   const reference = transferReferenceFor(withdrawal.id, attempt);
@@ -1161,6 +1361,7 @@ export const processWithdrawal = async (
         processedBy: adminId,
         transferReference: reference,
         transferCode: null,
+        transferProvider: provider,
         failureReason: null,
       },
     });
@@ -1204,26 +1405,30 @@ export const processWithdrawal = async (
     captureException(error, { tags: { area: 'withdrawals' }, extra: { withdrawalId } });
   }
 
-  let transfer: TransferData;
-  try {
-    const response = await paystack.initiateTransfer({
-      source: 'balance',
-      amount: withdrawal.netAmount, // Already in kobo
-      recipient: recipientCode,
-      reason: `Easykonnet withdrawal ${withdrawal.id}`,
-      reference,
-    });
+  if (provider === '9psb') {
+    await sendWithNinePsb(withdrawal, attempt, reference, nipBankCode as string);
+  } else {
+    let transfer: TransferData;
+    try {
+      const response = await paystack.initiateTransfer({
+        source: 'balance',
+        amount: withdrawal.netAmount, // Already in kobo
+        recipient: recipientCode as string,
+        reason: `Easykonnet withdrawal ${withdrawal.id}`,
+        reference,
+      });
 
-    if (!response.status) {
-      throw new PaystackRequestError(response.message || 'Transfer initiation failed', 400);
+      if (!response.status) {
+        throw new PaystackRequestError(response.message || 'Transfer initiation failed', 400);
+      }
+
+      transfer = response.data;
+    } catch (error) {
+      transfer = await resolveTransferStartError(withdrawal, reference, error);
     }
 
-    transfer = response.data;
-  } catch (error) {
-    transfer = await resolveTransferStartError(withdrawal, reference, error);
+    await applyTransferState(withdrawal.id, reference, transfer);
   }
-
-  await applyTransferState(withdrawal.id, reference, transfer);
 
   const updated = await prisma.withdrawal.findUniqueOrThrow({
     where: { id: withdrawalId },
@@ -1454,7 +1659,9 @@ export const handleTransferReversed = async (event: TransferEvent) => {
  * couldn't be confirmed. Called by a background job.
  */
 export const reconcileProcessingWithdrawals = async () => {
-  const cutoff = new Date(Date.now() - RECONCILE_AFTER_MINUTES * 60 * 1000);
+  const now = Date.now();
+  const paystackCutoff = new Date(now - RECONCILE_AFTER_MINUTES * 60 * 1000);
+  const cutoff = new Date(now - NINEPSB_RECONCILE_AFTER_MINUTES * 60 * 1000);
 
   const processing = await prisma.withdrawal.findMany({
     where: { status: 'PROCESSING', processedAt: { lt: cutoff } },
@@ -1467,6 +1674,23 @@ export const reconcileProcessingWithdrawals = async () => {
   for (const withdrawal of processing) {
     const reference = withdrawal.transferReference;
     if (!reference) continue;
+
+    const provider: PaymentProvider = withdrawal.transferProvider === '9psb' ? '9psb' : 'paystack';
+
+    if (provider === '9psb') {
+      try {
+        if (await settleWithNinePsb(withdrawal, reference)) settled++;
+      } catch (error) {
+        captureException(error, {
+          tags: { area: 'withdrawals' },
+          extra: { withdrawalId: withdrawal.id, reference, provider },
+        });
+      }
+      continue;
+    }
+
+    // Paystack transfers get longer before they're checked
+    if (withdrawal.processedAt && withdrawal.processedAt >= paystackCutoff) continue;
 
     try {
       const response = withdrawal.transferCode

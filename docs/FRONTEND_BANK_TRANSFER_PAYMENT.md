@@ -16,20 +16,28 @@ pays by an ordinary bank transfer from their own banking app:
 
 There is no checkout web page, no card entry and no redirect.
 
-## Status: build it now, ship it behind a switch
+## Status: we're switching from Paystack soon
 
 - The backend is ready. Bank transfer payment is **switched off on the
-  server** until we move off Paystack. Until then, `startTransferPayment`
-  returns the error `TRANSFER_PAYMENT_DISABLED`.
-- **Keep the Paystack flow** (`initializePayment` / `verifyPayment`) and
-  `payWithWallet` working as they are. Don't remove anything yet.
-- We haven't decided which option the app should show while both exist. A
-  safe approach: offer "Pay by bank transfer" and hide it if
-  `startTransferPayment` answers `TRANSFER_PAYMENT_DISABLED`.
-- **Wallet, withdrawals and payout screens: don't change them yet.** The
-  business may move to paying providers straight into their bank accounts.
-  That decision is still open. I'll send a separate note if those screens
-  change.
+  server** until the switch. Until then, `startTransferPayment` returns the
+  error `TRANSFER_PAYMENT_DISABLED`.
+- **This screen has to be in a store release before the switch.** Once the
+  server switches to 9PSB, bank transfer is how customers pay:
+  - `startTransferPayment` works.
+  - `initializePayment` (Paystack checkout) answers `PAYSTACK_DISABLED`.
+- **The app shouldn't depend on which provider is in use.** Show "Pay by bank
+  transfer" whenever `startTransferPayment` doesn't answer
+  `TRANSFER_PAYMENT_DISABLED`. Show card/USSD whenever `initializePayment`
+  doesn't answer `PAYSTACK_DISABLED`. Then the same release works before and
+  after the switch.
+- **`payWithWallet` is unchanged.**
+- **We're keeping escrow, so the wallet, withdrawal and payout screens stay
+  as they are.** Two things change underneath:
+  - **The bank picker (`banks`) switches to 9PSB's list.** Some bank codes
+    differ from Paystack's, for example OPay `999992` becomes `100004`.
+    Always use `code` from `banks` and never hard-code bank codes.
+  - **Withdrawals usually show `COMPLETED` straight after an admin processes
+    them.** With Paystack they waited for a webhook.
 
 ## The screen flow
 

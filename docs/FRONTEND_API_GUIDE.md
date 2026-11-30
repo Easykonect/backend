@@ -12665,6 +12665,8 @@ Customers pay for a booking after the provider accepts it, either through Paysta
 
 Starts a Paystack checkout for an accepted booking and returns the checkout page to open. The amount always comes from the booking's `totalAmount` on the server; the app never sends it.
 
+Once the server switches to 9PSB (`PAYMENT_PROVIDER=9psb`), this always fails with `PAYSTACK_DISABLED`: use [`startTransferPayment`](#starttransferpayment) instead.
+
 **Arguments**
 
 | Argument | Type | Required | Rules and notes |
@@ -12757,6 +12759,7 @@ What happens after checkout:
 |---|---|---|
 | `UNAUTHENTICATED` | You must be logged in to perform this action | No valid access token |
 | `BAD_USER_INPUT` | input.bookingId is not a valid ID | `bookingId` isn't a 24-character hexadecimal ID. Checked before the operation runs. |
+| `PAYSTACK_DISABLED` | Card and USSD payment is no longer available. Please pay by bank transfer. | The server has switched to 9PSB. Checked before anything else. Use `startTransferPayment`. |
 | `INVALID_RETURN_LINK` | returnDeepLink must be a link into the Easykonnet app | `returnDeepLink` isn't an allowed app scheme or one of the backend's own site origins. Checked before anything else. |
 | `INVALID_RETURN_LINK` | callbackUrl must be a page on the Easykonnet website | `returnDeepLink` isn't set, and `callbackUrl` isn't an `http` or `https` URL on the `FRONTEND_URL` or `BACKEND_URL` origin. Checked before anything else. |
 | `BOOKING_NOT_FOUND` | Booking not found | No booking with that ID |
@@ -12887,7 +12890,7 @@ Side effects:
 
 Gives the customer a one-time 9PSB bank account to pay the booking into by bank transfer. The account accepts exactly the booking amount until `expiresAt` (2 hours by default). Show the account number, bank name, account name, amount and a countdown.
 
-Bank transfer payment is off until the switch from Paystack (`TRANSFER_PAYMENT_DISABLED` until then). The booking must be payable, as for `initializePayment`: yours, `ACCEPTED` and not paid.
+Bank transfer payment is off until the switch from Paystack (`TRANSFER_PAYMENT_DISABLED` until then). It turns on with the switch (`PAYMENT_PROVIDER=9psb`), when it becomes the way customers pay. The booking must be payable, as for `initializePayment`: yours, `ACCEPTED` and not paid.
 
 **Arguments**
 
@@ -14767,7 +14770,9 @@ Two rules apply to every operation here:
 
 **Query** · **Who can call it:** Anyone, no token · **Strict rate limit:** none
 
-Returns Paystack's list of Nigerian banks for the bank picker. Use a bank's `code` as `bankCode` in `verifyBankAccount` and `addBankAccount`.
+Returns the list of Nigerian banks for the bank picker. Use a bank's `code` as `bankCode` in `verifyBankAccount` and `addBankAccount`.
+
+The list comes from Paystack, or from 9PSB once the server switches to it (`PAYMENT_PROVIDER=9psb`). The two use different codes for some banks (OPay is `999992` at Paystack and `100004` at 9PSB), so always take `code` from this query and never hard-code it. With 9PSB, `slug` is made from the name, `longcode` is 9PSB's long code, and `gateway` is null.
 
 **Arguments**
 
@@ -16433,7 +16438,9 @@ Response:
 
 **Mutation** · **Who can call it:** SUPER_ADMIN · **Strict rate limit:** none
 
-Approves a `PENDING` withdrawal: debits the provider's wallet and sends the money to their bank account through Paystack.
+Approves a `PENDING` withdrawal: debits the provider's wallet and sends the money to their bank account through Paystack, or through 9PSB once the server switches to it (`PAYMENT_PROVIDER=9psb`).
+
+With 9PSB the money goes from Easykonnet's 9PSB account, and 9PSB answers at once: the withdrawal is usually `COMPLETED` in the response. 9PSB sends no later updates, so a transfer whose answer was unclear is checked with 9PSB's status check by a background job every 10 minutes. `transferCode` holds 9PSB's reference for the transfer.
 
 **Arguments**
 
@@ -16525,12 +16532,17 @@ The server does this, in order:
 | `PROVIDER_RESTRICTED` | The provider’s account is banned or restricted, so this withdrawal can’t be processed. Reject it, or process it once the restriction ends. | A ban or restriction is in force on the provider's account. Nothing changed. |
 | `MANUAL_REVIEW_REQUIRED` | The amount of this withdrawal’s last failed attempt was never returned to the wallet, so it can’t be retried. Check the provider’s wallet history, then correct the balance or reject the withdrawal. | The withdrawal is waiting for a retry, but the wallet history has no refund for its last failed attempt. This only affects withdrawals whose attempt failed under an earlier version of the payout process, which kept the amount debited. Nothing changed. |
 | `DAILY_LIMIT_EXCEEDED` | Daily withdrawal limit reached. Remaining: ₦{remaining} | The provider has already been paid close to ₦5,000,000 today. `extensions.remainingLimit` holds the remaining amount in naira. The withdrawal stays `PENDING`, so process it after midnight Lagos time or reject it. |
+| `PAYOUT_NOT_CONFIGURED` | Withdrawals through 9PSB aren’t set up: the 9PSB keys or NINEPSB_SETTLEMENT_ACCOUNT_NUMBER are missing. | 9PSB only. A server setting is missing. Nothing changed. |
+| `PAYOUT_UNAVAILABLE` | 9PSB’s bank list is unavailable right now. Please try again shortly. | 9PSB only. Nothing changed. |
+| `BANK_NOT_SUPPORTED` | 9PSB can’t tell which bank "{bankName}" is, so it can’t send this withdrawal. Reject it and ask the provider to add the bank account again, then request a new withdrawal. | 9PSB only. The account was saved under Paystack's code for a bank that couldn't be matched to 9PSB's list. Nothing changed. |
 | `PAYSTACK_ERROR` | Failed to create transfer recipient | Paystack's reply to creating the recipient wasn't successful. Nothing changed. |
 | `INTERNAL_SERVER_ERROR` | Paystack request failed: {reason} | Creating the recipient failed with an HTTP error or no connection. Nothing changed. In production the message is replaced by "An internal error occurred". |
 | `INVALID_STATUS` | This withdrawal is already being processed | Another admin claimed it at the same moment |
 | `WALLET_NOT_FOUND` | Wallet not found | The provider's wallet no longer exists. Nothing changed. |
 | `INSUFFICIENT_BALANCE` | Insufficient wallet balance for this transaction | The wallet no longer holds `amount`. Nothing changed. |
+| `TRANSFER_FAILED` | Transfer failed: 9PSB refused the transfer: {message} (code {code}). The amount is back in the provider's wallet. | 9PSB only: 9PSB refused the transfer (for example a wrong account, or Easykonnet's 9PSB account doesn't hold enough, which also alerts the admins). The same refund and retry rules apply as for Paystack below. |
 | `TRANSFER_FAILED` | Transfer initiation failed: {reason}. The amount is back in the provider's wallet. | Paystack refused to start the transfer and confirmed it hadn't created one. The amount is refunded, and the withdrawal goes back to `PENDING` with `retryCount` increased, or becomes `FAILED` if this was the 5th attempt. In that last case the provider gets the "Withdrawal Failed" notification and a linked scheduled payout becomes `FAILED`. |
+| `TRANSFER_UNCONFIRMED` | 9PSB didn’t confirm whether the transfer was made. It will be checked again automatically, so don’t retry it. | 9PSB only: no answer, or an answer that doesn't say whether the money left. The withdrawal stays `PROCESSING`, debited, and the background job settles it with 9PSB's status check after 10 minutes. |
 | `TRANSFER_UNCONFIRMED` | Paystack didn’t confirm whether the transfer was made. It will be checked again automatically, so don’t retry it. | Paystack timed out or returned a server error, so the transfer may or may not exist. The withdrawal stays `PROCESSING` with the wallet debited, and `failureReason` is "Transfer status unknown: {reason}". The reconcile job settles it, usually within an hour. |
 
 **Notes**
@@ -23672,6 +23684,7 @@ Every error code the operations in Part 3 can return, and which operations retur
 | `BAD_USER_INPUT` | 111 operations, including [`acceptBooking`](#acceptbooking), [`activateAdmin`](#activateadmin), [`activateUser`](#activateuser), [`addDisputeEvidence`](#adddisputeevidence), [`addFavourite`](#addfavourite), [`adjustWalletBalance`](#adjustwalletbalance), [`admin`](#admin), [`adminBroadcastNotification`](#adminbroadcastnotification) |
 | `BALANCE_OVERFLOW` | [`adjustWalletBalance`](#adjustwalletbalance), [`processRefund`](#processrefund), [`verifyPayment`](#verifypayment) |
 | `BANK_ACCOUNT_NOT_FOUND` | [`requestWithdrawal`](#requestwithdrawal), [`setPayoutSchedule`](#setpayoutschedule) |
+| `BANK_NOT_SUPPORTED` | [`processWithdrawal`](#processwithdrawal), [`retryWithdrawal`](#retrywithdrawal) |
 | `BOOKING_CHANGED` | [`adminCancelBooking`](#admincancelbooking), [`cancelBooking`](#cancelbooking) |
 | `BOOKING_NOT_ALLOWED` | [`acceptBooking`](#acceptbooking), [`createBooking`](#createbooking) |
 | `BOOKING_NOT_COMPLETED` | [`createReview`](#createreview) |
@@ -23760,6 +23773,9 @@ Every error code the operations in Part 3 can return, and which operations retur
 | `PAYMENT_NOT_COMPLETED` | [`confirmServiceDelivery`](#confirmservicedelivery), [`remindCustomerToConfirm`](#remindcustomertoconfirm) |
 | `PAYMENT_NOT_FOUND` | [`payment`](#payment), [`processRefund`](#processrefund), [`verifyPayment`](#verifypayment), [`checkTransferPayment`](#checktransferpayment) |
 | `PAYMENT_REQUIRED` | [`startService`](#startservice) |
+| `PAYOUT_NOT_CONFIGURED` | [`processWithdrawal`](#processwithdrawal), [`retryWithdrawal`](#retrywithdrawal) |
+| `PAYOUT_UNAVAILABLE` | [`processWithdrawal`](#processwithdrawal), [`retryWithdrawal`](#retrywithdrawal) |
+| `PAYSTACK_DISABLED` | [`initializePayment`](#initializepayment) |
 | `PAYSTACK_ERROR` | [`addBankAccount`](#addbankaccount), [`banks`](#banks), [`initializePayment`](#initializepayment), [`processWithdrawal`](#processwithdrawal), [`suggestBankFromAccountNumber`](#suggestbankfromaccountnumber), [`verifyBankAccount`](#verifybankaccount), [`verifyPayment`](#verifypayment) |
 | `PENDING_WITHDRAWAL_EXISTS` | [`requestWithdrawal`](#requestwithdrawal) |
 | `PENDING_WITHDRAWALS` | [`removeBankAccount`](#removebankaccount) |

@@ -8,6 +8,9 @@
  * - Verify bank account (resolve account name), limited per user
  * - Add/remove provider bank accounts
  * - Bank suggestions from the account number's NUBAN check digit
+ *
+ * With PAYMENT_PROVIDER=9psb the bank list, the account-name check and the
+ * codes saved on new accounts come from 9PSB instead of Paystack.
  */
 
 import { GraphQLError } from 'graphql';
@@ -21,7 +24,15 @@ import {
   type PaystackResolveAccountResponse,
 } from '@/lib/paystack';
 import RedisClient, { rateLimit } from '@/lib/redis';
-import { ninePsb, isNinePsbConfigured, NINEPSB_SUCCESS, type NinePsbBank } from '@/lib/ninepsb';
+import {
+  ninePsb,
+  isNinePsbConfigured,
+  NinePsbRequestError,
+  NINEPSB_SUCCESS,
+  type AccountEnquiryResponse,
+  type NinePsbBank,
+} from '@/lib/ninepsb';
+import { usesNinePsb } from '@/lib/payment-provider';
 import { findNipBankCode } from '@/lib/nip-banks';
 
 // ==========================================
@@ -131,6 +142,24 @@ const formatBank = (bank: PaystackBank) => ({
 type Bank = ReturnType<typeof formatBank>;
 
 /**
+ * A bank from 9PSB's list in the same shape as Paystack's. Its code is the
+ * BankCode 9PSB's transfers and name checks take.
+ */
+const formatNipBank = (bank: NinePsbBank): Bank => ({
+  // Bank.id is an Int in the schema; the code's digits serialise as one
+  id: bank.BankCode,
+  name: bank.BankName.trim(),
+  code: bank.BankCode,
+  slug: bank.BankName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+  longcode: bank.BankLongCode,
+  gateway: null as unknown as PaystackBank['gateway'],
+  active: true,
+  country: 'Nigeria',
+  currency: 'NGN',
+  type: 'nuban',
+});
+
+/**
  * Format provider bank account for response
  */
 const formatBankAccount = (account: any) => ({
@@ -180,6 +209,16 @@ const banksUnavailable = () =>
  * Get list of Nigerian banks (cached)
  */
 export const listBanks = async (): Promise<Bank[]> => {
+  if (usesNinePsb()) {
+    try {
+      const banks = (await listNipBanks()).map(formatNipBank);
+      return banks.sort((a, b) => a.name.localeCompare(b.name));
+    } catch (error) {
+      console.error('Failed to fetch banks from 9PSB:', error);
+      throw banksUnavailable();
+    }
+  }
+
   const cached = await readCache(BANK_LIST_CACHE_KEY);
   if (cached) {
     try {
@@ -308,6 +347,33 @@ const lookupNipBankCode = async (bank: { code: string; name: string }): Promise<
   }
 };
 
+/**
+ * 9PSB's bank code for the account a withdrawal pays into: the one saved on
+ * the provider's bank account, or else matched now from 9PSB's list and saved
+ * for next time. Null when 9PSB can't be told which bank it is.
+ */
+export const nipBankCodeForAccount = async (account: {
+  providerId: string;
+  accountNumber: string;
+  bankCode: string;
+  bankName: string;
+}): Promise<string | null> => {
+  const saved = await prisma.providerBankAccount.findFirst({
+    where: { providerId: account.providerId, accountNumber: account.accountNumber, bankCode: account.bankCode },
+  });
+
+  if (saved?.nipBankCode) return saved.nipBankCode;
+
+  const banks = await listNipBanks();
+  const nipBankCode = findNipBankCode({ code: account.bankCode, name: account.bankName }, banks);
+
+  if (nipBankCode && saved) {
+    await prisma.providerBankAccount.update({ where: { id: saved.id }, data: { nipBankCode } });
+  }
+
+  return nipBankCode;
+};
+
 // ==========================================
 // Bank Account Verification
 // ==========================================
@@ -364,6 +430,33 @@ const validateAccountDetails = async (accountNumber: string, bankCode: string) =
 };
 
 /**
+ * Look an account up with 9PSB. Codes 07 (no such account) and 16 (unknown
+ * bank) mean the details are wrong; anything else is 9PSB being unavailable.
+ */
+const resolveWithNinePsb = async (accountNumber: string, bankCode: string): Promise<ResolvedAccount> => {
+  let response: AccountEnquiryResponse;
+  try {
+    response = await ninePsb.accountEnquiry(accountNumber, bankCode);
+  } catch (error) {
+    console.error('9PSB account lookup failed:', error instanceof NinePsbRequestError ? error.message : error);
+    throw verificationUnavailable();
+  }
+
+  const name = response.customer?.account?.name?.trim();
+
+  if (response.code === NINEPSB_SUCCESS && name) {
+    return { accountNumber: response.customer?.account?.number || accountNumber, accountName: name, bankId: null };
+  }
+
+  if (response.code === '07' || response.code === '16') {
+    throw verificationFailed();
+  }
+
+  console.error(`9PSB account lookup answered ${response.code}: ${response.message}`);
+  throw verificationUnavailable();
+};
+
+/**
  * Look the account up with Paystack, or reuse this user's lookup of the same
  * account from the last 15 minutes. Only a real lookup counts towards the
  * hourly limit, which is enforced in memory while Redis is unavailable.
@@ -385,6 +478,12 @@ const resolveAccount = async (
     throw new GraphQLError('Rate limit exceeded. You can verify up to 5 accounts per hour.', {
       extensions: { code: 'RATE_LIMIT_EXCEEDED', resetIn: limit.resetIn },
     });
+  }
+
+  if (usesNinePsb()) {
+    const account = await resolveWithNinePsb(accountNumber, bankCode);
+    await writeCache(cacheKey, VERIFIED_ACCOUNT_TTL_SECONDS, JSON.stringify(account));
+    return account;
   }
 
   let response: PaystackResolveAccountResponse;
@@ -457,13 +556,13 @@ export const addProviderBankAccount = async (
 
   const bank = await validateAccountDetails(accountNumber, bankCode);
 
-  // Checked before the lookup, so adding an account twice doesn't use a verification
+  // Checked before the lookup, so adding an account twice doesn't use a verification.
+  // With 9PSB, an account saved earlier under Paystack's code for the same
+  // bank is the same account.
   const existing = await prisma.providerBankAccount.findFirst({
-    where: {
-      providerId,
-      accountNumber,
-      bankCode,
-    },
+    where: usesNinePsb()
+      ? { providerId, accountNumber, OR: [{ bankCode }, { nipBankCode: bankCode }] }
+      : { providerId, accountNumber, bankCode },
   });
 
   if (existing) {
@@ -482,26 +581,29 @@ export const addProviderBankAccount = async (
 
   const isDefault = accountCount === 0;
 
-  // Create transfer recipient on Paystack
+  // Paystack pays through a saved recipient; 9PSB sends to the account and
+  // bank code directly, and the bank code is already 9PSB's
   let recipientCode: string | null = null;
-  try {
-    const recipientResponse = await paystack.createTransferRecipient({
-      type: 'nuban',
-      name: verification.accountName,
-      account_number: accountNumber,
-      bank_code: bankCode,
-      currency: 'NGN',
-    });
+  if (!usesNinePsb()) {
+    try {
+      const recipientResponse = await paystack.createTransferRecipient({
+        type: 'nuban',
+        name: verification.accountName,
+        account_number: accountNumber,
+        bank_code: bankCode,
+        currency: 'NGN',
+      });
 
-    if (recipientResponse.status) {
-      recipientCode = recipientResponse.data.recipient_code;
+      if (recipientResponse.status) {
+        recipientCode = recipientResponse.data.recipient_code;
+      }
+    } catch (error) {
+      console.error('Failed to create Paystack recipient:', error);
+      // Continue without recipient code - can be created later
     }
-  } catch (error) {
-    console.error('Failed to create Paystack recipient:', error);
-    // Continue without recipient code - can be created later
   }
 
-  const nipBankCode = await lookupNipBankCode(bank);
+  const nipBankCode = usesNinePsb() ? bankCode : await lookupNipBankCode(bank);
 
   // Create bank account record
   let bankAccount;

@@ -1,5 +1,6 @@
 /**
- * Clear test money before switching Paystack from test keys to live keys
+ * Clear test money before real payments start (Paystack live keys, or the
+ * switch to 9PSB with PAYMENT_PROVIDER=9psb)
  *
  * Every naira in the wallets came from Paystack test cards. With live keys in
  * place that balance would be withdrawable as real money, so it has to go
@@ -30,6 +31,13 @@ const main = async () => {
     if ((process.env.PAYSTACK_SECRET_KEY ?? '').startsWith('sk_live')) {
       throw new Error(
         'Paystack is already on live keys. Clearing balances now could erase real money: stop and check by hand.'
+      );
+    }
+
+    // After the switch to 9PSB, wallets hold real customer payments
+    if (process.env.PAYMENT_PROVIDER === '9psb') {
+      throw new Error(
+        'Payments already go through 9PSB, so wallets may hold real money. Run this before setting PAYMENT_PROVIDER=9psb, or check by hand.'
       );
     }
 

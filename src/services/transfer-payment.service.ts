@@ -34,6 +34,7 @@ import {
   type VirtualAccountRecord,
 } from '@/lib/ninepsb';
 import { UserRole } from '@/constants';
+import { usesNinePsb } from '@/lib/payment-provider';
 import {
   alertAdmins,
   applySuccessfulCharge,
@@ -127,7 +128,8 @@ const formatCheckout = (checkout: {
  * opening the payment screen twice shows the same account.
  */
 export const startTransferPayment = async (userId: string, bookingId: string) => {
-  if (!config.payment.ninePsb.transferPaymentsEnabled) {
+  // On with the switch to 9PSB, or on its own for testing before it
+  if (!config.payment.ninePsb.transferPaymentsEnabled && !usesNinePsb()) {
     throw new GraphQLError('Bank transfer payment is not available yet.', {
       extensions: { code: 'TRANSFER_PAYMENT_DISABLED' },
     });

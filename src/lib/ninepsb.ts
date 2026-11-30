@@ -4,7 +4,8 @@
  * Two 9PSB services, both signed in with the same key pair:
  * - Virtual accounts: one-time bank accounts a customer pays a booking into,
  *   and the check that confirms a payment arrived
- * - Fund transfer: the bank list and account-name enquiry
+ * - Fund transfer: the bank list, account-name enquiry, and transfers from
+ *   Easykonnet's 9PSB account (provider withdrawals) with their status check
  *
  * 9PSB answers almost everything with HTTP 200 and puts the result in `code`:
  * "00" is success, "47" a validation error or "not found", "S1" bad
@@ -76,6 +77,17 @@ export interface AccountEnquiryResponse extends Envelope {
   customer?: { account?: { number?: string; bank?: string; name?: string | null } };
 }
 
+export interface TransferRecord extends Envelope {
+  transaction?: {
+    reference?: string | null;
+    linkingreference?: string | null;
+    externalreference?: string | null;
+    date?: string | null;
+  };
+  order?: { amount?: number | string; description?: string | null };
+  customer?: { account?: { number?: string | null; bank?: string | null; name?: string | null } };
+}
+
 /** A payment notification as 9PSB posts it to our endpoint */
 export interface PaymentNotification extends VirtualAccountRecord {
   hash?: string;
@@ -93,6 +105,39 @@ const SERVICE_PATHS: Record<NinePsbService, string> = {
 export const NINEPSB_SUCCESS = '00';
 export const NINEPSB_NOT_FOUND = '47';
 const INVALID_CREDENTIALS = 'S1';
+
+/** 9PSB's transfer references are at most 30 characters */
+export const TRANSFER_REFERENCE_MAX_LENGTH = 30;
+
+/**
+ * Transfer answers that mean the money was not sent: the request was refused
+ * (bad account, bank, amount, signature or limits) or the debit failed.
+ * Anything else, a timeout or a "duplicate" included, may have gone through
+ * and is settled with the status check.
+ */
+const TRANSFER_REFUSED = new Set([
+  '03', '05', '06', '07', '08', '12', '13', '16', '17', '34', '47',
+  '51', '57', '58', '61', '63', '65', '72', '74',
+]);
+
+/** Transfer status: 9PSB has no record of the reference */
+const TRANSFER_UNKNOWN_REFERENCE = new Set(['15', '25']);
+
+/** 9PSB's code for "no sufficient funds" in our account */
+export const NINEPSB_INSUFFICIENT_FUNDS = '51';
+
+export type TransferOutcome = 'sent' | 'refused' | 'unknown';
+
+/** What a transfer's answer says about the money */
+export const transferOutcome = (code: string | undefined): TransferOutcome => {
+  if (code === NINEPSB_SUCCESS) return 'sent';
+  if (code && TRANSFER_REFUSED.has(code)) return 'refused';
+  return 'unknown';
+};
+
+/** What a status check says about a transfer; "missing" means 9PSB never received it */
+export const transferStatusOutcome = (code: string | undefined): TransferOutcome | 'missing' =>
+  code && TRANSFER_UNKNOWN_REFERENCE.has(code) ? 'missing' : transferOutcome(code);
 
 // 9PSB's own bank code for accounts it holds, virtual accounts included
 export const NINEPSB_BANK_CODE = '120001';
@@ -334,11 +379,78 @@ export const accountEnquiry = (accountNumber: string, bankCode: string) =>
     customer: { account: { number: accountNumber, bank: bankCode } },
   });
 
+// ==========================================
+// Transfers
+// ==========================================
+
+export interface TransferInput {
+  /** Our unique reference, at most 30 characters; 9PSB refuses one it has seen */
+  reference: string;
+  /** Naira */
+  amount: number;
+  /** The recipient's account and its BankCode from listBanks */
+  accountNumber: string;
+  bankCode: string;
+  accountName: string;
+  description: string;
+}
+
+/**
+ * The transfer signature: the uppercase SHA-512 of our private key, our
+ * sending account, the recipient's account and bank code, the amount with two
+ * decimals and the reference
+ */
+export const transferHash = (input: Pick<TransferInput, 'reference' | 'amount' | 'accountNumber' | 'bankCode'>) =>
+  sha512Upper(
+    config.payment.ninePsb.privateKey,
+    config.payment.ninePsb.settlementAccountNumber,
+    input.accountNumber,
+    input.bankCode,
+    formatAmount(input.amount),
+    input.reference
+  );
+
+/**
+ * Send money from Easykonnet's 9PSB account. Read the answer with
+ * transferOutcome; a thrown error means the outcome is unknown.
+ */
+export const transferFunds = (input: TransferInput) => {
+  if (input.reference.length > TRANSFER_REFERENCE_MAX_LENGTH) {
+    throw new Error(`9PSB transfer references are at most ${TRANSFER_REFERENCE_MAX_LENGTH} characters`);
+  }
+
+  return request<TransferRecord>('transfer', '/account/transfer', {
+    transaction: { reference: input.reference },
+    order: {
+      amount: Number(formatAmount(input.amount)),
+      description: input.description,
+      currency: 'NGN',
+      country: 'NGA',
+    },
+    customer: {
+      account: {
+        number: input.accountNumber,
+        bank: input.bankCode,
+        name: input.accountName,
+        senderaccountnumber: config.payment.ninePsb.settlementAccountNumber,
+        sendername: config.payment.ninePsb.settlementAccountName,
+      },
+    },
+    hash: transferHash(input),
+  });
+};
+
+/** Where a transfer stands. Read it with transferStatusOutcome. */
+export const transferStatus = (reference: string) =>
+  request<TransferRecord>('transfer', `/account/transfer/status?reference=${encodeURIComponent(reference)}`, {});
+
 export const ninePsb = {
   createDynamicAccount,
   confirmPayment,
   listBanks,
   accountEnquiry,
+  transferFunds,
+  transferStatus,
 };
 
 export default ninePsb;

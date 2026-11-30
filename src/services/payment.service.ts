@@ -46,6 +46,7 @@ import { withTransaction } from '@/lib/transaction';
 import RedisClient from '@/lib/redis';
 import { isAllowedCallbackUrl, isAllowedReturnLink } from '@/lib/return-link';
 import { isRestrictionActive } from '@/utils/security';
+import { usesNinePsb } from '@/lib/payment-provider';
 import {
   applyWalletCredit,
   applyWalletDebit,
@@ -409,6 +410,13 @@ export const initializePayment = async (
   input: InitializePaymentInput
 ) => {
   const { bookingId, callbackUrl, returnDeepLink } = input;
+
+  // After the switch to 9PSB, customers pay by bank transfer (startTransferPayment)
+  if (usesNinePsb()) {
+    throw new GraphQLError('Card and USSD payment is no longer available. Please pay by bank transfer.', {
+      extensions: { code: 'PAYSTACK_DISABLED' }
+    });
+  }
 
   if (returnDeepLink && !isAllowedReturnLink(returnDeepLink)) {
     throw new GraphQLError('returnDeepLink must be a link into the Easykonnet app', {

@@ -114,6 +114,7 @@ jest.mock('@/lib/redis', () => ({
 }));
 
 import prisma from '@/lib/prisma';
+import { config } from '@/config';
 import { paystack, PaystackRequestError, verifyWebhookSignature } from '@/lib/paystack';
 import { capturePaymentError } from '@/lib/sentry';
 import RedisClient from '@/lib/redis';
@@ -259,6 +260,25 @@ beforeEach(() => {
 // ==================
 // pay-after-accept guard
 // ==================
+
+describe('initializePayment — with PAYMENT_PROVIDER=9psb', () => {
+  const payment = config.payment as { provider?: string };
+
+  afterEach(() => {
+    delete payment.provider;
+  });
+
+  it('throws PAYSTACK_DISABLED before touching the booking or Paystack', async () => {
+    payment.provider = '9psb';
+
+    await expect(initializePayment(userId, { bookingId })).rejects.toMatchObject({
+      extensions: { code: 'PAYSTACK_DISABLED' },
+    });
+
+    expect(prisma.booking.findUnique).not.toHaveBeenCalled();
+    expect(paystack.initializeTransaction).not.toHaveBeenCalled();
+  });
+});
 
 describe('initializePayment — pay-after-accept guard', () => {
   it('rejects when booking is still PENDING', async () => {

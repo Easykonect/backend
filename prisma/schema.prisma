@@ -889,6 +889,8 @@ model Withdrawal {
   
   // Paystack transfer details
   transferCode      String?
+  // Who the current attempt's transfer went through: "paystack" (or unset) or "9psb"
+  transferProvider  String?
   transferReference String?          @unique
   
   // Processing details
