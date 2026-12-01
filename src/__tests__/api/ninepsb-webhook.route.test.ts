@@ -31,7 +31,7 @@ describe('POST /api/webhooks/9psb', () => {
       'Basic OXBzYjpzZWNyZXQ='
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ code: '00', message: 'Success' });
+    expect(await response.json()).toEqual({ success: true, status: 'success', code: '00', message: 'Acknowledged' });
   });
 
   it('rejects bad credentials or a bad hash', async () => {
@@ -40,7 +40,12 @@ describe('POST /api/webhooks/9psb', () => {
     const response = await POST(notification());
 
     expect(response.status).toBe(401);
-    expect((await response.json()).code).not.toBe('00');
+    expect(await response.json()).toEqual({
+      success: false,
+      status: 'failed',
+      code: 'S1',
+      message: 'Invalid credentials or hash',
+    });
   });
 
   it.each([
@@ -55,6 +60,6 @@ describe('POST /api/webhooks/9psb', () => {
     const response = await POST(notification());
 
     expect(response.status).toBeGreaterThanOrEqual(500);
-    expect((await response.json()).code).not.toBe('00');
+    expect(await response.json()).toMatchObject({ success: false, status: 'failed', code: '99' });
   });
 });

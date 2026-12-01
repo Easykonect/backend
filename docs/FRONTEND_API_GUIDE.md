@@ -1635,6 +1635,15 @@ This route doesn't accept socket connections. The Socket.IO server runs on the s
 
 For 9PSB only; the app never calls it. 9PSB posts here when money arrives in a one-time account from `startTransferPayment`, signing in with Basic auth. The payment is confirmed with 9PSB before it's applied, and the server also checks open accounts every 10 minutes, so a payment is applied even if a notification never arrives.
 
+| Outcome | HTTP | Body |
+|---|---|---|
+| Applied, or already applied | 200 | `{"success":true,"status":"success","code":"00","message":"Acknowledged"}` |
+| Wrong Basic auth username or password, or a bad hash | 401 | `{"success":false,"status":"failed","code":"S1","message":"Invalid credentials or hash"}` |
+| 9PSB's confirmation doesn't show the payment yet | 503 | `{"success":false,"status":"failed","code":"99","message":"Payment not confirmed yet"}` |
+| Processing failed | 500 | `{"success":false,"status":"failed","code":"99","message":"Temporary error"}` |
+
+9PSB sends a notification again, up to 5 times, unless the answer has code `00`.
+
 ## Realtime (Socket.IO)
 
 The backend sends live updates over Socket.IO: chat messages, typing indicators, read receipts, presence, booking changes, and every in-app notification as it's created. Other changes, such as payments, refunds, payment releases, disputes, withdrawals and verification results, have no event of their own: when they create an in-app notification it arrives as `notification:new`, and otherwise you fetch them. Use the socket to update screens faster, never as the only source of truth.
