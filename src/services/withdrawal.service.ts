@@ -1139,10 +1139,21 @@ const ninePsbBankCode = async (withdrawal: Withdrawal): Promise<string> => {
  * 9PSB didn't say clearly whether the money was sent. The withdrawal stays
  * PROCESSING and the background job settles it with 9PSB's status check.
  */
-const ninePsbTransferUnconfirmed = async (withdrawal: Withdrawal, reference: string, reason: string, error?: unknown) => {
+const ninePsbTransferUnconfirmed = async (
+  withdrawal: Withdrawal,
+  reference: string,
+  reason: string,
+  options: { error?: unknown; linkingReference?: string | null } = {}
+) => {
+  const { error, linkingReference } = options;
   await prisma.withdrawal.updateMany({
     where: { id: withdrawal.id, status: 'PROCESSING', transferReference: reference },
-    data: { failureReason: `Transfer status unknown: ${reason}` },
+    data: {
+      failureReason: `Transfer status unknown: ${reason}`,
+      // 9PSB gave the transfer its own reference, so it did receive it: the
+      // withdrawal is then never failed just because the status check can't find it
+      ...(linkingReference ? { transferCode: linkingReference } : {}),
+    },
   });
   captureException(error ?? new Error(reason), {
     tags: { area: 'withdrawals' },
@@ -1175,7 +1186,7 @@ const sendWithNinePsb = async (withdrawal: Withdrawal, attempt: number, referenc
       withdrawal,
       reference,
       error instanceof Error ? error.message : 'No answer from 9PSB',
-      error
+      { error }
     );
     return;
   }
@@ -1198,7 +1209,9 @@ const sendWithNinePsb = async (withdrawal: Withdrawal, attempt: number, referenc
   }
 
   if (outcome === 'unknown') {
-    await ninePsbTransferUnconfirmed(withdrawal, reference, detail);
+    await ninePsbTransferUnconfirmed(withdrawal, reference, detail, {
+      linkingReference: response.transaction?.linkingreference,
+    });
     return;
   }
 
@@ -1224,6 +1237,22 @@ const sendWithNinePsb = async (withdrawal: Withdrawal, attempt: number, referenc
   });
 };
 
+const NEEDS_MANUAL_CHECK = 'Needs a manual check in the 9PSB dashboard: ';
+
+/**
+ * Alert admins about a 9PSB transfer the status check can't settle, once:
+ * the withdrawal is marked so later runs don't alert again
+ */
+const flagForManualCheck = async (withdrawal: Withdrawal, reference: string, message: string) => {
+  if (withdrawal.failureReason?.startsWith(NEEDS_MANUAL_CHECK)) return;
+
+  await prisma.withdrawal.updateMany({
+    where: { id: withdrawal.id, status: 'PROCESSING', transferReference: reference },
+    data: { failureReason: `${NEEDS_MANUAL_CHECK}${message}` },
+  });
+  await alertAdmins('Withdrawal status unclear', message, { withdrawalId: withdrawal.id, reference });
+};
+
 /**
  * Settle a 9PSB transfer that's been processing for a while with its status
  * check. Returns whether the withdrawal was settled.
@@ -1237,10 +1266,10 @@ const settleWithNinePsb = async (withdrawal: Withdrawal, reference: string): Pro
     // A "found" answer carries the amount; anything else is not a confirmation
     const amount = Number(response.order?.amount);
     if (!Number.isFinite(amount) || Math.round(amount * 100) !== withdrawal.netAmount) {
-      await alertAdmins(
-        'Withdrawal status unclear',
-        `9PSB’s status check for withdrawal ${withdrawal.id} (${reference}) answered success with amount ${response.order?.amount}, not ₦${koboToNaira(withdrawal.netAmount)}. Check it in the 9PSB dashboard.`,
-        { withdrawalId: withdrawal.id, reference }
+      await flagForManualCheck(
+        withdrawal,
+        reference,
+        `9PSB’s status check for withdrawal ${withdrawal.id} (${reference}) answered success with amount ${response.order?.amount}, not ₦${koboToNaira(withdrawal.netAmount)}. Check it in the 9PSB dashboard.`
       );
       return false;
     }
@@ -1256,10 +1285,10 @@ const settleWithNinePsb = async (withdrawal: Withdrawal, reference: string): Pro
   if (outcome === 'missing') {
     // 9PSB gave this transfer a reference of its own, so it did receive it
     if (withdrawal.transferCode) {
-      await alertAdmins(
-        'Withdrawal status unclear',
-        `9PSB has no record of withdrawal ${withdrawal.id} (${reference}) although it accepted it as ${withdrawal.transferCode}. Check it in the 9PSB dashboard.`,
-        { withdrawalId: withdrawal.id, reference }
+      await flagForManualCheck(
+        withdrawal,
+        reference,
+        `9PSB’s status check has no record of withdrawal ${withdrawal.id} (${reference}), although 9PSB gave it the reference ${withdrawal.transferCode}. Check it in the 9PSB dashboard before doing anything with it.`
       );
       return false;
     }

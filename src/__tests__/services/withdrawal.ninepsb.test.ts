@@ -348,6 +348,26 @@ describe('processWithdrawal through 9PSB', () => {
     expect(tx.withdrawal.updateMany).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps 9PSB’s own reference when the answer is unclear, so the transfer is never failed as unknown to 9PSB', async () => {
+    // Seen on 9PSB's test system: code 96 with a linking reference
+    transferFunds.mockResolvedValue({
+      code: '96',
+      message: 'System Malfunction',
+      transaction: { linkingreference: '9PSB261201094549284842001' },
+    });
+
+    await expect(run()).rejects.toMatchObject({ extensions: { code: 'TRANSFER_UNCONFIRMED' } });
+
+    expect(prisma.withdrawal.updateMany).toHaveBeenCalledWith({
+      where: { id: WITHDRAWAL_ID, status: 'PROCESSING', transferReference: ATTEMPT_REFERENCE },
+      data: {
+        failureReason: 'Transfer status unknown: System Malfunction (code 96)',
+        transferCode: '9PSB261201094549284842001',
+      },
+    });
+    expect(ledgerEntries()).toEqual([expect.objectContaining({ type: 'DEBIT' })]);
+  });
+
   it('leaves the withdrawal processing, with no credit back, when the request throws', async () => {
     transferFunds.mockRejectedValue(new Error('network down'));
 
@@ -415,6 +435,33 @@ describe('reconcileProcessingWithdrawals with 9PSB transfers', () => {
     expect(failedBack()).toBe(false);
     expect(tx.walletTransaction.create).not.toHaveBeenCalled();
     expect(adminAlertTitles()).toContain('Withdrawal status unclear');
+  });
+
+  it('marks a transfer for a manual check once, and does not alert again on later runs', async () => {
+    settle(processingRow({ transferCode: 'LNK123' }));
+    transferStatus.mockResolvedValue({ code: '15' });
+
+    await reconcileProcessingWithdrawals();
+
+    expect(prisma.withdrawal.updateMany).toHaveBeenCalledWith({
+      where: { id: WITHDRAWAL_ID, status: 'PROCESSING', transferReference: ATTEMPT_REFERENCE },
+      data: { failureReason: expect.stringMatching(/^Needs a manual check in the 9PSB dashboard: /) },
+    });
+    expect(adminAlertTitles()).toEqual(['Withdrawal status unclear']);
+
+    jest.clearAllMocks();
+    settle(
+      processingRow({
+        transferCode: 'LNK123',
+        failureReason: 'Needs a manual check in the 9PSB dashboard: already flagged',
+      })
+    );
+    transferStatus.mockResolvedValue({ code: '15' });
+
+    await expect(reconcileProcessingWithdrawals()).resolves.toEqual({ checked: 1, settled: 0 });
+
+    expect(adminAlertTitles()).toEqual([]);
+    expect(failedBack()).toBe(false);
   });
 
   it('changes nothing while 9PSB says the transfer is still in progress', async () => {
